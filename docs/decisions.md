@@ -143,7 +143,7 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
   - the last 10 settlements, each with its USDC amount, network, explorer link and valuation at settlement.
 - **Break-UI fixtures (dev only).** `?data=demo|worst|empty|one|huge|error` (`src/web/dev/`) swaps data at the `api()` boundary and skips the sign-in gate.
   - It's tree-shaken from production: `dist/` contains no fixture strings.
-  - A toggle sits fixed above the tab bar.
+  - A toggle sits fixed above the tab bar, under a red "Fake data" label. It only shows while a fixture mode is active (open a page with `?data=worst` to bring it up; Live hides it), so a stray tap during real phone testing can't switch you to fake data.
   - Actions are refused in fixture modes, except quotes.
 - **Fixes from the pass:**
   - Label/amount rows wrap the amount onto its own line instead of squeezing names or truncating amounts. This applies to the invoice list, line items, totals, activity and outstanding rows.

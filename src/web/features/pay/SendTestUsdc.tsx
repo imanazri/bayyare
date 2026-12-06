@@ -14,7 +14,7 @@ type Phase =
   | { kind: "idle" }
   | { kind: "working"; label: string }
   | { kind: "tracking"; prepared: PrepareTransferResponse; status: TransferStatusResponse }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; step?: string; detail?: string };
 
 const TERMINAL = new Set(["verified", "review", "failed", "expired"]);
 
@@ -46,6 +46,7 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
       });
       return;
     }
+    let step = "prepare";
     try {
       setPhase({ kind: "working", label: "Preparing transfer…" });
       const prepared = await api<PrepareTransferResponse>("/transfers/prepare", {
@@ -53,6 +54,7 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
         body: JSON.stringify(parsed.data),
       });
 
+      step = "sign";
       setPhase({ kind: "working", label: "Approve in your wallet…" });
       const { signedTransaction } = await signTransaction({
         transaction: base64ToBytes(prepared.transaction),
@@ -60,6 +62,7 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
         chain: "solana:devnet",
       });
 
+      step = "submit";
       setPhase({ kind: "working", label: "Sending…" });
       let status = await api<TransferStatusResponse>("/transfers/submit", {
         method: "POST",
@@ -71,6 +74,7 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
       setPhase({ kind: "tracking", prepared, status });
 
       // Poll the server, which checks the chain at `finalized` (typically ~15–30 s on Devnet).
+      step = "status";
       for (let i = 0; i < 40 && !TERMINAL.has(status.status); i++) {
         await new Promise((r) => setTimeout(r, 3_000));
         status = await api<TransferStatusResponse>("/transfers/status", {
@@ -81,13 +85,17 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
       }
       await queryClient.invalidateQueries({ queryKey: ["me"] });
     } catch (err) {
+      const detail = describeError(err);
       const message =
         err instanceof ApiRequestError
           ? err.message
-          : /reject|cancel|denied|closed/i.test(String(err))
+          : /reject|cancel|denied|closed/i.test(detail)
             ? "You cancelled the approval. Nothing was sent."
-            : "Something went wrong. Nothing was sent unless a transaction link appears below.";
-      setPhase({ kind: "error", message });
+            : step === "sign"
+              ? "Signing failed. Nothing was sent."
+              : "Something went wrong. Nothing was sent unless a transaction link appears below.";
+      console.error(`[send-test-usdc] failed at ${step}:`, err);
+      setPhase({ kind: "error", message, step, detail });
     }
   }
 
@@ -132,7 +140,19 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
         </button>
       </form>
 
-      {phase.kind === "error" && <p className="mt-3 text-red-700 text-sm">{phase.message}</p>}
+      {phase.kind === "error" && (
+        <div className="mt-3 text-sm" role="alert">
+          <p className="text-red-700">{phase.message}</p>
+          {phase.detail && (
+            <details className="mt-1 text-neutral-500">
+              <summary className="min-h-11 cursor-pointer py-2">
+                Details (step: {phase.step})
+              </summary>
+              <pre className="whitespace-pre-wrap break-all text-xs">{phase.detail}</pre>
+            </details>
+          )}
+        </div>
+      )}
       {phase.kind === "tracking" && <StatusPanel prepared={phase.prepared} status={phase.status} />}
     </div>
   );
@@ -183,6 +203,22 @@ function StatusPanel({
       )}
     </div>
   );
+}
+
+/** Readable error text for the Details panel. Never contains secrets (client-side errors only). */
+function describeError(err: unknown): string {
+  if (err instanceof ApiRequestError)
+    return `${err.status} ${err.error.code}: ${err.error.message}`;
+  if (err instanceof Error) {
+    const extra =
+      (err as { code?: unknown; cause?: unknown }).code ?? (err as { cause?: unknown }).cause;
+    return `${err.name}: ${err.message}${extra ? ` (${String(extra)})` : ""}`;
+  }
+  try {
+    return JSON.stringify(err);
+  } catch {
+    return String(err);
+  }
 }
 
 function base64ToBytes(value: string): Uint8Array {

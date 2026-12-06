@@ -18,6 +18,11 @@ import {
 
 export const transfers = new Hono<AppEnv>()
   .use(requireSession)
+  // Spike diagnostics: one line per call with path + status. No bodies, tokens or keys.
+  .use(async (c, next) => {
+    await next();
+    console.info(`[transfers] ${c.req.method} ${new URL(c.req.url).pathname} → ${c.res.status}`);
+  })
   .post("/prepare", validate("json", prepareTransferInput), async (c) =>
     c.json(
       await prepareTransfer(transferDepsFromEnv(c.env), c.get("session"), c.req.valid("json")),

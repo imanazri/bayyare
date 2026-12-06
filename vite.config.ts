@@ -13,4 +13,6 @@ const alias = {
 export default defineConfig({
   plugins: [react(), tailwindcss(), cloudflare()],
   resolve: { alias },
+  // Dev only: allow Cloudflare quick tunnels (https://*.trycloudflare.com) for real-phone testing.
+  server: { allowedHosts: [".trycloudflare.com"] },
 });

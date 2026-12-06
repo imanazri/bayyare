@@ -25,7 +25,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
     <PrivyProvider
       appId={privyAppId}
       config={{
-        loginMethods: ["google"],
+        loginMethods: ["google", "email"],
         appearance: { walletChainType: "solana-only", showWalletLoginFirst: false },
         embeddedWallets: {
           solana: { createOnLogin: "users-without-wallets" },

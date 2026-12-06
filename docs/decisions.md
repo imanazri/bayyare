@@ -54,3 +54,9 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
 - **`GET /api/me`** returns the identity, the embedded wallet (or `null` while Privy is still creating it, in which case the client polls every 2 s) and the Devnet SOL/USDC balances (decimal strings, `confirmed` commitment, best effort).
 - The client logs in with Google only (`walletChainType: solana-only`, Ethereum wallet creation off). The dashboard still allows email and external wallets, but the client config doesn't offer them.
 - **Open:** the main client chunk is about 710 KB (217 KB gzip), mostly the Privy SDK. Lazy-load or split it before demo day if mobile load time hurts.
+- Login methods are now **Google + email**, so demo payers without Google can use an email code (user decision, 2026-12-06).
+- Real-phone testing uses a **Cloudflare quick tunnel** (`cloudflared tunnel --url http://localhost:5199`), because Privy's embedded wallet needs a secure (HTTPS) context. `vite.config.ts` allows `.trycloudflare.com` for dev only. Quick-tunnel URLs change on every start.
+
+## 2026-12-06 — Nhost endpoints (from docs.nhost.io)
+- GraphQL endpoint: `https://<subdomain>.graphql.<region>.nhost.run/v1`. The Hasura console/metadata endpoint is `https://<subdomain>.hasura.<region>.nhost.run`.
+- The admin secret is the project's GraphQL engine admin secret (`HASURA_GRAPHQL_ADMIN_SECRET`, exposed as the system env var `NHOST_ADMIN_SECRET`), sent as the `x-hasura-admin-secret` header. Find it under Dashboard → Settings → Secrets (or Environment Variables).

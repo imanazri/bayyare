@@ -30,7 +30,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           onClick={() => login()}
           className="min-h-12 rounded-xl bg-neutral-900 px-4 font-medium text-white active:scale-[0.98]"
         >
-          Continue with Google
+          Sign in with Google or email
         </button>
         <p className="text-neutral-500 text-xs">
           A Solana wallet is created for you automatically. You approve every transfer.

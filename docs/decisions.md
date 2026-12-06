@@ -38,7 +38,7 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
 
 ## 2026-12-06 — Devnet RPC + USDC mint verified (Phase 0, read-only)
 - `SOLANA_RPC_URL` genesis hash = `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG` (Devnet).
-- `USDC_MINT` `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`: initialized mint, **6 decimals**, owned by the classic Token Program (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`), mint authority `GrNg1XM2ctzeE2mXxXCfhcTUbejM8Z4z4wNVTy2FjMEz`. Still to do: confirm that the test USDC from Circle's faucet arrives as this mint.
+- `USDC_MINT` `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`: initialized mint, **6 decimals**, owned by the classic Token Program (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`), mint authority `GrNg1XM2ctzeE2mXxXCfhcTUbejM8Z4z4wNVTy2FjMEz`. **Confirmed 2026-12-06:** test USDC from Circle's faucet (faucet.circle.com, Solana Devnet) arrives on this mint.
 - The public Devnet RPC is fine for one-off reads. Use a dedicated provider (Helius) for the app and the reconciliation cron.
 - **Helius Devnet RPC verified** (`devnet.helius-rpc.com`): `getHealth` ok, Devnet genesis hash, `getAccountInfo` (jsonParsed) and `getSignaturesForAddress` at `finalized` both work, ~0.7 s per call from this machine.
 
@@ -60,3 +60,4 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
 ## 2026-12-06 — Nhost endpoints (from docs.nhost.io)
 - GraphQL endpoint: `https://<subdomain>.graphql.<region>.nhost.run/v1`. The Hasura console/metadata endpoint is `https://<subdomain>.hasura.<region>.nhost.run`.
 - The admin secret is the project's GraphQL engine admin secret (`HASURA_GRAPHQL_ADMIN_SECRET`, exposed as the system env var `NHOST_ADMIN_SECRET`), sent as the `x-hasura-admin-secret` header. Find it under Dashboard → Settings → Secrets (or Environment Variables).
+- **Login spike verified end to end (2026-12-06):** Google login on a real phone through the quick tunnel created one embedded Solana wallet. Re-login reused it (no duplicates, no Ethereum wallet). Faucet funds (5 SOL, 20 USDC) showed on Home through `/api/me`.

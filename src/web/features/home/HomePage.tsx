@@ -1,5 +1,6 @@
 import { usePrivy } from "@privy-io/react-auth";
 import { useState } from "react";
+import { Link } from "react-router";
 import { useMe } from "./useMe";
 
 export function HomePage() {
@@ -64,6 +65,12 @@ export function HomePage() {
                 ? `${me.data.balances.sol} SOL for network fees`
                 : "Balance unavailable"}
             </p>
+            <Link
+              to="/pay"
+              className="mt-3 flex min-h-11 items-center justify-center rounded-xl bg-neutral-900 font-medium text-sm text-white focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              Send test USDC (Devnet)
+            </Link>
           </Card>
           <Card>
             <p className="text-neutral-500 text-xs uppercase tracking-wide">Your Solana wallet</p>

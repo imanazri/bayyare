@@ -115,7 +115,7 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
             onChange={(e) => setRecipient(e.target.value)}
             autoComplete="off"
             spellCheck={false}
-            className="min-h-11 rounded-lg border border-neutral-300 px-3 font-mono text-sm"
+            className="min-h-11 rounded-lg border border-neutral-300 px-3 font-mono text-base"
             placeholder="e.g. 7mqx…kM4p"
             disabled={busy}
           />

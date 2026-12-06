@@ -237,7 +237,7 @@ function PayerWallet({ label }: { label: string }) {
 
   return (
     <div className="flex flex-col gap-1 rounded-xl bg-neutral-50 p-3 text-sm">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-neutral-500 text-xs uppercase tracking-wide">{label}</span>
         <DevnetBadge network={wallet?.network} />
       </div>
@@ -297,7 +297,7 @@ function QuoteCard({
 
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">Payment quote</h3>
         <DevnetBadge network={quote.network} />
       </div>
@@ -310,7 +310,7 @@ function QuoteCard({
         <p className="text-neutral-500 text-sm">USDC · {networkLabel(quote.network)}</p>
       </div>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 [&_dd]:[overflow-wrap:anywhere] gap-y-1 text-sm">
         <dt className="text-neutral-500">Covers</dt>
         <dd className="text-right tabular-nums">
           {formatFiat(quote.invoiceTotal, quote.invoiceCurrency)}
@@ -381,7 +381,7 @@ function TrackingPanel({
     return (
       <Card className="flex flex-col gap-2 border-green-200 bg-green-50">
         <p className="font-semibold text-green-900">Payment verified on-chain</p>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 [&_dd]:[overflow-wrap:anywhere] gap-y-1 text-sm">
           <dt className="text-neutral-600">Amount</dt>
           <dd className="text-right">
             <UsdcAmount

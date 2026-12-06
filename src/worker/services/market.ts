@@ -83,7 +83,6 @@ export async function listFiatCurrencies(deps: MarketDeps): Promise<CurrenciesRe
 // Per-isolate, best-effort memo to protect the CoinGecko rate limit. Not a source of truth.
 const priceMemo = new Map<string, { value: PricesResponse; expiresAt: number }>();
 
-/** Test hook — clears the per-isolate price memo. */
 /** Throws 400 unless `code` is a fiat currency CoinGecko currently supports (lowercase). */
 export async function assertSupportedFiat(deps: MarketDeps, code: string): Promise<void> {
   const { currencies } = await listFiatCurrencies(deps);
@@ -92,6 +91,7 @@ export async function assertSupportedFiat(deps: MarketDeps, code: string): Promi
   }
 }
 
+/** Test hook — clears the per-isolate price memo. */
 export function resetPriceMemo() {
   priceMemo.clear();
 }

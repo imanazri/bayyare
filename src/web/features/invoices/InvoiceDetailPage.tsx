@@ -60,7 +60,7 @@ function InvoiceDetail({ invoice }: { invoice: InvoiceDto }) {
   return (
     <>
       <Card className="flex flex-col gap-3">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 [&_dd]:[overflow-wrap:anywhere] gap-y-1 text-sm">
           <dt className="text-neutral-500">{cfg.contactLabel}</dt>
           <dd className="text-right">
             <Link to={`/contacts/${invoice.contactId}`} className="underline">
@@ -98,7 +98,7 @@ function InvoiceDetail({ invoice }: { invoice: InvoiceDto }) {
 
       {issued && invoice.recipientWallet && (
         <Card>
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-neutral-500 text-xs uppercase tracking-wide">USDC destination</p>
             <DevnetBadge />
           </div>

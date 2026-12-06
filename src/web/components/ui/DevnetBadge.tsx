@@ -10,7 +10,7 @@ export function networkLabel(network: string): string {
 export function DevnetBadge({ network = CLIENT_NETWORK }: { network?: string }) {
   if (network === "mainnet" || network === "mainnet-beta") return null;
   return (
-    <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 text-xs">
+    <span className="max-w-full rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-900 text-xs">
       {networkLabel(network)} · test tokens
     </span>
   );

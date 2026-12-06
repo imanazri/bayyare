@@ -29,7 +29,7 @@ export function ProfilePage() {
         <>
           <ProfileForm profile={profile.data} />
           <Card>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-neutral-500 text-xs uppercase tracking-wide">Your Solana wallet</p>
               <DevnetBadge />
             </div>
@@ -42,7 +42,9 @@ export function ProfilePage() {
               Customers pay you in USDC to this wallet. Only you can approve transfers out of it.
             </p>
             {profile.data.email && (
-              <p className="mt-2 text-neutral-500 text-xs">Signed in as {profile.data.email}</p>
+              <p className="mt-2 text-neutral-500 text-xs [overflow-wrap:anywhere]">
+                Signed in as {profile.data.email}
+              </p>
             )}
           </Card>
         </>

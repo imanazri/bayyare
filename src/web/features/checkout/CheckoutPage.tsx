@@ -74,7 +74,7 @@ function PublicInvoice({
       </header>
 
       <Card className="flex flex-col gap-3 text-sm">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 [&_dd]:[overflow-wrap:anywhere] gap-y-1">
           <dt className="text-neutral-500">Invoice</dt>
           <dd className="text-right">{invoice.invoiceNumber}</dd>
           <dt className="text-neutral-500">Billed to</dt>
@@ -106,7 +106,7 @@ function PublicInvoice({
       </Card>
 
       <Card>
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-neutral-500 text-xs uppercase tracking-wide">Pays to (USDC)</p>
           <DevnetBadge network={invoice.network} />
         </div>
@@ -188,7 +188,7 @@ function CheckoutOutcome({
           </p>
         )}
         {receipt ? (
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 [&_dd]:[overflow-wrap:anywhere] gap-y-1 text-sm">
             <dt className="text-neutral-600">Amount</dt>
             <dd className="text-right">
               <UsdcAmount amount={receipt.usdcAmount} network={invoice.network} />

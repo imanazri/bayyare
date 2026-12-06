@@ -37,17 +37,24 @@ export function InvoiceList({ direction }: { direction: InvoiceDirection }) {
         <li key={inv.id}>
           <Link
             to={`${cfg.base}/${inv.id}`}
-            className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 focus-visible:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-neutral-900 focus-visible:-outline-offset-2"
+            className="flex min-h-16 flex-col gap-1 px-4 py-3 focus-visible:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-neutral-900 focus-visible:-outline-offset-2"
           >
-            <span className="min-w-0">
-              <span className="block truncate font-medium">{inv.contactName}</span>
-              <span className="block truncate text-neutral-500 text-xs">
-                {inv.externalBillRef ?? inv.invoiceNumber} · Due {formatDate(inv.dueDate)}
+            {/* Name and amount share a line when they fit; a long amount wraps below instead
+                of squeezing the name to "株…". Amounts are never truncated. */}
+            <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+              <span
+                className="line-clamp-2 min-w-0 flex-1 basis-32 font-medium [overflow-wrap:anywhere]"
+                title={inv.contactName}
+              >
+                {inv.contactName}
+              </span>
+              <span className="ml-auto text-right font-medium text-sm tabular-nums [overflow-wrap:anywhere]">
+                {formatFiat(inv.total, inv.currency)}
               </span>
             </span>
-            <span className="flex shrink-0 flex-col items-end gap-1">
-              <span className="font-medium text-sm tabular-nums">
-                {formatFiat(inv.total, inv.currency)}
+            <span className="flex items-center justify-between gap-3">
+              <span className="min-w-0 truncate text-neutral-500 text-xs">
+                {inv.externalBillRef ?? inv.invoiceNumber} · Due {formatDate(inv.dueDate)}
               </span>
               <StatusBadge status={inv.status} />
             </span>

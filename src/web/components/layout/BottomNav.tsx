@@ -14,19 +14,19 @@ export function BottomNav() {
       aria-label="Main"
       className="fixed inset-x-0 bottom-0 border-neutral-200 border-t bg-white pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto grid max-w-md grid-cols-5">
+      <ul className="mx-auto grid max-w-md grid-cols-[repeat(5,minmax(0,1fr))]">
         {tabs.map((tab) => (
           <li key={tab.to}>
             <NavLink
               to={tab.to}
               end={tab.to === "/"}
               className={({ isActive }) =>
-                `flex min-h-14 items-center justify-center text-xs font-medium ${
+                `flex min-h-14 items-center justify-center px-0.5 text-xs font-medium ${
                   isActive ? "text-neutral-900" : "text-neutral-500"
                 }`
               }
             >
-              {tab.label}
+              <span className="truncate">{tab.label}</span>
             </NavLink>
           </li>
         ))}

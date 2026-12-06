@@ -63,7 +63,9 @@ export function ContactsPage() {
                 className="flex min-h-14 items-center justify-between gap-3 px-4 py-3 focus-visible:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-neutral-900 focus-visible:-outline-offset-2"
               >
                 <span className="min-w-0">
-                  <span className="block truncate font-medium">{c.name}</span>
+                  <span className="block truncate font-medium" title={c.name}>
+                    {c.name}
+                  </span>
                   <span className="block text-neutral-500 text-xs">{ROLE_LABEL[c.roles]}</span>
                 </span>
                 <span className="shrink-0 text-neutral-500 text-xs">

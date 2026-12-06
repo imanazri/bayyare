@@ -1,9 +1,13 @@
 import { usePrivy } from "@privy-io/react-auth";
+import { devDataMode } from "@web/dev/mode";
 import type { ReactNode } from "react";
 
 /** Private app sections render only for signed-in users. Public checkout does not use this. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const { ready, authenticated, login } = usePrivy();
+  // Dev-only: fixture data modes render the app without signing in (no real data is reachable).
+  const devBypass = import.meta.env.DEV && devDataMode() !== null;
+  if (devBypass) return <>{children}</>;
 
   if (!ready) {
     return (

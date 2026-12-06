@@ -129,3 +129,30 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
   - A live quote through the dev server returned ¥1,500 → 9.336987 USDC.
   - The test rows were deleted.
 - **Still to do on a real phone:** a customer pays an invoice link and the owner pays a bill, both through Privy.
+
+## Phase 3: dashboard, mobile polish, break-UI pass (2026-12-06)
+- **`GET /api/dashboard`** comes from one owner-scoped aliased GraphQL query plus live RPC balances and CoinGecko prices.
+  - **Income and expense** are the sum of the `reporting_value` captured **at settlement**, for `finalized` INVOICE_RECEIPT and BILL_PAYMENT rows in the *current* reporting currency. Settlements valued in another currency, or never valued, are counted as `unvalued` and shown, not converted after the fact. Transfers are never included.
+  - **Outstanding totals** are exact per currency, plus an indicative reporting-currency total at live reference prices. It's null if any price is missing, never partial.
+  - **Degraded inputs:** if the RPC or prices are down, the response returns nulls instead of failing.
+- **Home** is now the dashboard:
+  - wallet balance with an indicative value and price time;
+  - income and expenses;
+  - waiting to be paid / bills to pay, with overdue counts;
+  - a needs-review banner;
+  - the last 10 settlements, each with its USDC amount, network, explorer link and valuation at settlement.
+- **Break-UI fixtures (dev only).** `?data=demo|worst|empty|one|huge|error` (`src/web/dev/`) swaps data at the `api()` boundary and skips the sign-in gate.
+  - It's tree-shaken from production: `dist/` contains no fixture strings.
+  - A toggle sits fixed above the tab bar.
+  - Actions are refused in fixture modes, except quotes.
+- **Fixes from the pass:**
+  - Label/amount rows wrap the amount onto its own line instead of squeezing names or truncating amounts. This applies to the invoice list, line items, totals, activity and outstanding rows.
+  - The balance font scales with its length.
+  - Counts are grouped (1,284).
+  - Detail grids use `minmax(0,1fr)`.
+  - Badges and page headers wrap at 200 % zoom, and bottom-nav labels truncate instead of colliding.
+  - A no-SOL hint was added.
+  - Queries no longer retry 4xx errors.
+- **Known, not fixed (decisions):**
+  - Invoice and contact lists render every row; 1,000 rows took about 0.5 s in desktop Chromium. Pagination is deferred until real volume exists.
+  - Invoice totals have no upper bound (15 integer digits × 15). A total above about 10¹⁴ USDC can't be quoted, because base units are `numeric(20,0)`.

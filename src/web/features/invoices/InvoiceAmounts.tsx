@@ -17,14 +17,16 @@ export function ItemsTable({ items, currency }: { items: ReadonlyArray<Line>; cu
       {items.map((item, i) => (
         // Public DTO items carry no id; order is stable.
         // biome-ignore lint/suspicious/noArrayIndexKey: read-only list in server order
-        <li key={i} className="flex items-start justify-between gap-3 py-2 text-sm">
-          <span className="min-w-0">
+        <li key={i} className="flex flex-wrap items-start justify-between gap-x-3 py-2 text-sm">
+          <span className="min-w-0 flex-1 basis-40">
             <span className="block break-words">{item.description}</span>
             <span className="block text-neutral-500 text-xs tabular-nums">
               {formatQuantity(item.quantity)} × {formatFiat(item.unitPrice, currency)}
             </span>
           </span>
-          <span className="shrink-0 tabular-nums">{formatFiat(item.lineTotal, currency)}</span>
+          <span className="ml-auto text-right tabular-nums [overflow-wrap:anywhere]">
+            {formatFiat(item.lineTotal, currency)}
+          </span>
         </li>
       ))}
     </ul>
@@ -48,21 +50,27 @@ export function TotalsTable({ totals, label = "Total" }: { totals: TotalsView; l
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm tabular-nums">
       <dt className="text-neutral-600">Subtotal</dt>
-      <dd className="text-right">{formatFiat(totals.subtotal, currency)}</dd>
+      <dd className="text-right tabular-nums [overflow-wrap:anywhere]">
+        {formatFiat(totals.subtotal, currency)}
+      </dd>
       {hasDiscount && (
         <>
           <dt className="text-neutral-600">Discount ({formatPercent(totals.discountPercent)}%)</dt>
-          <dd className="text-right">−{formatFiat(totals.discountAmount, currency)}</dd>
+          <dd className="text-right tabular-nums [overflow-wrap:anywhere]">
+            −{formatFiat(totals.discountAmount, currency)}
+          </dd>
         </>
       )}
       {hasTax && (
         <>
           <dt className="text-neutral-600">Tax ({formatPercent(totals.taxPercent)}%)</dt>
-          <dd className="text-right">{formatFiat(totals.taxAmount, currency)}</dd>
+          <dd className="text-right tabular-nums [overflow-wrap:anywhere]">
+            {formatFiat(totals.taxAmount, currency)}
+          </dd>
         </>
       )}
       <dt className="mt-1 border-neutral-200 border-t pt-2 font-semibold">{label}</dt>
-      <dd className="mt-1 border-neutral-200 border-t pt-2 text-right font-semibold">
+      <dd className="mt-1 border-neutral-200 border-t pt-2 text-right font-semibold tabular-nums [overflow-wrap:anywhere]">
         {formatFiat(totals.total, currency)}
       </dd>
     </dl>

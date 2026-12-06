@@ -1,6 +1,7 @@
 import { PrivyProvider } from "@privy-io/react-auth";
 import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ApiRequestError } from "@web/lib/api";
 import { type ReactNode, useState } from "react";
 
 const privyAppId = import.meta.env.VITE_PRIVY_APP_ID as string | undefined;
@@ -16,7 +17,17 @@ const solanaRpcs = {
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
-    () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }),
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          // Retry once for outages (5xx/network); a 4xx (not found, unauthorised) won't fix itself.
+          queries: {
+            staleTime: 30_000,
+            retry: (count, err) =>
+              count < 1 && !(err instanceof ApiRequestError && err.status < 500),
+          },
+        },
+      }),
   );
 
   if (!privyAppId) {

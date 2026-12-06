@@ -3,6 +3,7 @@ import type { AppEnv } from "./env";
 import { onError } from "./middleware/errors";
 import { contacts } from "./routes/contacts";
 import { currencies } from "./routes/currencies";
+import { dashboard } from "./routes/dashboard";
 import { health } from "./routes/health";
 import { invoices } from "./routes/invoices";
 import { me } from "./routes/me";
@@ -25,7 +26,7 @@ app.route("/profile", profile);
 app.route("/contacts", contacts);
 app.route("/invoices", invoices);
 app.route("/payments", payments);
-// TODO(phase 3): dashboard
+app.route("/dashboard", dashboard);
 
 app.notFound((c) => c.json({ error: { code: "not_found", message: "Route not found" } }, 404));
 app.onError(onError);

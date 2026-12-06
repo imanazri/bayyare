@@ -20,8 +20,8 @@ export function PageHeader({
           ← {back.label}
         </Link>
       )}
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="font-semibold text-2xl">{title}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h1 className="min-w-0 font-semibold text-2xl [overflow-wrap:anywhere]">{title}</h1>
         {action}
       </div>
     </header>

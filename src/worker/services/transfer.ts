@@ -216,7 +216,14 @@ export async function submitTransfer(
       })
       .send();
   } catch (err) {
-    console.warn("sendTransaction failed:", (err as Error).message);
+    // Preflight failures carry the simulation logs; they're public chain data, safe to log.
+    const e = err as Error & { context?: Record<string, unknown>; cause?: unknown };
+    const cause = e.cause as (Error & { context?: Record<string, unknown> }) | undefined;
+    console.warn("sendTransaction failed:", e.message, {
+      cause: cause?.message,
+      logs: e.context?.logs ?? cause?.context?.logs,
+      err: e.context?.err ?? cause?.context?.err ?? cause?.context?.__code,
+    });
     throw new AppError(
       502,
       "broadcast_failed",

@@ -5,10 +5,10 @@ import {
   prepareTransferInput,
   type TransferStatusResponse,
 } from "@shared/schemas/transfer";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError } from "@web/lib/api";
 import { useApi } from "@web/lib/useApi";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 type Phase =
   | { kind: "idle" }
@@ -21,7 +21,6 @@ const TERMINAL = new Set(["verified", "review", "failed", "expired"]);
 /** Phase 0 spike: send Devnet USDC wallet-to-wallet with Privy signing + server verification. */
 export function SendTestUsdc({ me }: { me: MeResponse }) {
   const api = useApi();
-  const queryClient = useQueryClient();
   const { wallets } = useWallets();
   const { signTransaction } = useSignTransaction();
   const [recipient, setRecipient] = useState("");
@@ -29,8 +28,10 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
 
   const wallet = wallets.find((w) => w.address === me.wallet?.address);
+  const [trackedStatus, setTrackedStatus] = useState<string | null>(null);
   const busy =
-    phase.kind === "working" || (phase.kind === "tracking" && !TERMINAL.has(phase.status.status));
+    phase.kind === "working" ||
+    (phase.kind === "tracking" && !TERMINAL.has(trackedStatus ?? phase.status.status));
 
   async function send(e: React.FormEvent) {
     e.preventDefault();
@@ -46,6 +47,7 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
       });
       return;
     }
+    setTrackedStatus(null);
     let step = "prepare";
     try {
       setPhase({ kind: "working", label: "Preparing transfer…" });
@@ -64,26 +66,16 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
 
       step = "submit";
       setPhase({ kind: "working", label: "Sending…" });
-      let status = await api<TransferStatusResponse>("/transfers/submit", {
+      const status = await api<TransferStatusResponse>("/transfers/submit", {
         method: "POST",
         body: JSON.stringify({
           reference: prepared.reference,
           signedTransaction: bytesToBase64(signedTransaction),
         }),
       });
+      // Status polling lives in <StatusPanel> (a query), so it survives re-renders, focus changes
+      // and token refreshes instead of depending on this one async call staying alive.
       setPhase({ kind: "tracking", prepared, status });
-
-      // Poll the server, which checks the chain at `finalized` (typically ~15–30 s on Devnet).
-      step = "status";
-      for (let i = 0; i < 40 && !TERMINAL.has(status.status); i++) {
-        await new Promise((r) => setTimeout(r, 3_000));
-        status = await api<TransferStatusResponse>("/transfers/status", {
-          method: "POST",
-          body: JSON.stringify({ reference: prepared.reference }),
-        });
-        setPhase({ kind: "tracking", prepared, status });
-      }
-      await queryClient.invalidateQueries({ queryKey: ["me"] });
     } catch (err) {
       const detail = describeError(err);
       const message =
@@ -153,7 +145,14 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
           )}
         </div>
       )}
-      {phase.kind === "tracking" && <StatusPanel prepared={phase.prepared} status={phase.status} />}
+      {phase.kind === "tracking" && (
+        <StatusPanel
+          key={phase.prepared.reference}
+          prepared={phase.prepared}
+          initial={phase.status}
+          onStatus={setTrackedStatus}
+        />
+      )}
     </div>
   );
 }
@@ -169,11 +168,35 @@ const STATUS_COPY: Record<TransferStatusResponse["status"], string> = {
 
 function StatusPanel({
   prepared,
-  status,
+  initial,
+  onStatus,
 }: {
   prepared: PrepareTransferResponse;
-  status: TransferStatusResponse;
+  initial: TransferStatusResponse;
+  onStatus: (status: string) => void;
 }) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const query = useQuery({
+    queryKey: ["transfer-status", prepared.reference],
+    queryFn: () =>
+      api<TransferStatusResponse>("/transfers/status", {
+        method: "POST",
+        body: JSON.stringify({ reference: prepared.reference }),
+      }),
+    initialData: initial,
+    initialDataUpdatedAt: 0, // treat as stale so polling starts right away
+    // The server checks the chain at `finalized` (typically ~15–30 s on Devnet).
+    refetchInterval: (q) => (q.state.data && TERMINAL.has(q.state.data.status) ? false : 3_000),
+    retry: 2,
+  });
+  const status = query.data;
+
+  useEffect(() => {
+    onStatus(status.status);
+    if (TERMINAL.has(status.status)) void queryClient.invalidateQueries({ queryKey: ["me"] });
+  }, [status.status, onStatus, queryClient]);
+
   return (
     <div className="mt-4 rounded-xl bg-neutral-50 p-3 text-sm" aria-live="polite">
       <p className="font-medium">{STATUS_COPY[status.status]}</p>
@@ -191,6 +214,14 @@ function StatusPanel({
           </>
         )}
       </dl>
+      {query.isError && !TERMINAL.has(status.status) && (
+        <p className="mt-2 text-amber-800">
+          Couldn't check the status ({describeError(query.error)}). Retrying…{" "}
+          <button type="button" onClick={() => void query.refetch()} className="min-h-11 underline">
+            Check now
+          </button>
+        </p>
+      )}
       {status.explorerUrl && (
         <a
           href={status.explorerUrl}

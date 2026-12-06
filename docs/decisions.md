@@ -70,3 +70,9 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
 - Intents live in KV (`transfer-intent:v1:<reference>`, 1 h TTL) for the spike. Phase 2 replaces them with the `quotes`/`payments` tables and the atomic settlement function.
 - **Testing gotcha:** vitest resolves `@solana/assertions`' browser build, which throws unless `isSecureContext` is set. Production resolves the `workerd` build, which doesn't check. `src/test-setup.ts` sets `isSecureContext = true` (workerd is a secure server context).
 - The test plan was verified by simulating a built transfer on Devnet (`sigVerify: false`): ATA creation + TransferChecked with the reference attached succeeded, using 13,698 CU.
+
+## 2026-12-06 — Nhost connectivity verified (Phase 0 spike D, part 1)
+- Project region `ap-southeast-1` (Singapore). The GraphQL endpoint `https://<subdomain>.graphql.ap-southeast-1.nhost.run/v1` answers.
+- **The admin secret is a custom 64-char random value**, set in Dashboard → Settings → Secrets → `HASURA_GRAPHQL_ADMIN_SECRET`. Gotcha: the Environment Variables page shows `NHOST_ADMIN_SECRET` as the *template reference* `{{ secrets.HASURA_GRAPHQL_ADMIN_SECRET }}`, not the value.
+- Admin queries work (51 root fields: Nhost's built-in auth/storage only, no app tables yet). A wrong secret is rejected. Anonymous introspection exposes only `no_queries_available`.
+- Next: `nhost init`/link, the first `app` schema migration (`app_users`), Hasura metadata with no anon/user permissions, and `requireAuth` (Privy DID → `app_users.id`).

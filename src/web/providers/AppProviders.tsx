@@ -9,21 +9,31 @@ export function AppProviders({ children }: { children: ReactNode }) {
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: 1 } } }),
   );
 
-  const content = <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  if (!privyAppId) {
+    return (
+      <div className="mx-auto max-w-md p-6 text-sm">
+        <p className="font-semibold">Missing VITE_PRIVY_APP_ID</p>
+        <p className="mt-1 text-neutral-600">
+          Add your Privy App ID to .env and restart the dev server.
+        </p>
+      </div>
+    );
+  }
 
-  // Lets the shell run before a Privy app exists. Auth-dependent screens must handle this.
-  if (!privyAppId) return content;
-
-  // TODO(phase 0): confirm config against current docs.privy.io (Solana embedded wallets, Google login, Devnet).
+  // Docs (checked 2026-12-06): https://docs.privy.io/basics/react/setup
   return (
     <PrivyProvider
       appId={privyAppId}
       config={{
         loginMethods: ["google"],
-        embeddedWallets: { solana: { createOnLogin: "users-without-wallets" } },
+        appearance: { walletChainType: "solana-only", showWalletLoginFirst: false },
+        embeddedWallets: {
+          solana: { createOnLogin: "users-without-wallets" },
+          ethereum: { createOnLogin: "off" },
+        },
       }}
     >
-      {content}
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
     </PrivyProvider>
   );
 }

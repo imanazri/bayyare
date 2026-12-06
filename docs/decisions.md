@@ -47,3 +47,10 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
 - **`PRIVY_APP_SECRET` is a read-only secret.** The server only verifies tokens (public JWKS, no secret needed) and looks users up (`GET`). It never creates wallets or signs. Privy rejects writes with 403 "requires a full access app secret". If a future feature needs writes (e.g. on-ramp), create a separate, scoped full-access secret.
 - JWKS at `https://auth.privy.io/api/v1/apps/<APP_ID>/jwks.json` serves ES256 / P-256 keys, which matches the `jose` plan.
 - Allowed origins are left empty for local dev (no restriction). Set exact origins before deploying (Privy blocks generic `*.workers.dev` patterns).
+
+## 2026-12-06 — Login spike (Phase 0 spike B)
+- **`requireSession`** verifies the Privy access token: jose `jwtVerify` against the app's remote JWKS, ES256, `iss=privy.io`, `aud=PRIVY_APP_ID`, `sub` must be `did:privy:*`. Keys are cached per isolate, so rotation needs no redeploy. **`requireAuth`** (`requireSession` plus the `app_users` mapping) arrives with the Nhost spike, and owner-scoped routes must use it.
+- **The wallet address comes from Privy's server API** (`GET /v1/users/{did}`, read-only secret), never from the client. Only `linked_accounts` entries with `type=wallet`, `chain_type=solana` and `wallet_client_type=privy` count as the embedded wallet.
+- **`GET /api/me`** returns the identity, the embedded wallet (or `null` while Privy is still creating it, in which case the client polls every 2 s) and the Devnet SOL/USDC balances (decimal strings, `confirmed` commitment, best effort).
+- The client logs in with Google only (`walletChainType: solana-only`, Ethereum wallet creation off). The dashboard still allows email and external wallets, but the client config doesn't offer them.
+- **Open:** the main client chunk is about 710 KB (217 KB gzip), mostly the Privy SDK. Lazy-load or split it before demo day if mobile load time hurts.

@@ -12,10 +12,12 @@ import {
   type InvoiceDeps,
   issueOwnInvoice,
   listOwnInvoices,
+  quoteOwnBill,
   updateOwnDraft,
   voidOwnInvoice,
 } from "../services/invoices";
 import { marketDepsFromEnv } from "../services/market";
+import { quoteDepsFromEnv } from "../services/quote";
 
 const idParam = z.object({ id: z.uuid("Invoice not found") });
 const deps = (c: { env: Env; var: { db: InvoiceDeps["db"] } }): InvoiceDeps => ({
@@ -53,6 +55,10 @@ export const invoices = new Hono<AppEnv>()
   .post("/:id/issue", validate("param", idParam), async (c) =>
     c.json(await issueOwnInvoice(deps(c), c.var.user.userId, c.req.valid("param").id)),
   )
+  .post("/:id/quote", validate("param", idParam), async (c) => {
+    const qd = quoteDepsFromEnv(c.env, c.var.db, marketDepsFromEnv(c.env));
+    return c.json(await quoteOwnBill(qd, c.var.user.userId, c.req.valid("param").id), 201);
+  })
   .post("/:id/void", validate("param", idParam), async (c) =>
     c.json(await voidOwnInvoice(deps(c), c.var.user.userId, c.req.valid("param").id)),
   )

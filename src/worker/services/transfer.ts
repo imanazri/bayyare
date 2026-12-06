@@ -10,24 +10,18 @@ import type {
   PrepareTransferResponse,
   TransferStatusResponse,
 } from "@shared/schemas/transfer";
-import {
-  address,
-  getAddressDecoder,
-  getSignatureFromTransaction,
-  getTransactionDecoder,
-  isAddress,
-  signature as toSignature,
-} from "@solana/kit";
+import { address, isAddress, signature as toSignature } from "@solana/kit";
 import { getPrivyUser, type PrivyCredentials } from "../adapters/privy/users";
-import { createRpc, getWalletBalances, type SolanaRpc } from "../adapters/solana/rpc";
-import { base64ToBytes, buildUsdcTransfer, bytesToBase64 } from "../adapters/solana/transfer";
+import { createRpc, type SolanaRpc } from "../adapters/solana/rpc";
+import { buildUsdcTransfer } from "../adapters/solana/transfer";
 import type { PrivySession } from "../env";
 import { AppError } from "../middleware/errors";
+import { assertCanPay, checkAndBroadcast, explorerUrl, newReference } from "./solana-tx";
 import { type ParsedTransaction, verifyUsdcTransfer } from "./verify-transfer";
 
+export { explorerUrl, newReference };
+
 const INTENT_TTL_SECONDS = 60 * 60;
-const FEE_BUFFER_LAMPORTS = 10_000n;
-const TOKEN_ACCOUNT_SIZE = 165n;
 
 type Intent = {
   privyUserId: string;
@@ -62,20 +56,7 @@ export function transferDepsFromEnv(env: Env): TransferDeps {
   };
 }
 
-/**
- * Fresh payment reference: 32 random bytes as a Solana address. It is only ever a read-only,
- * non-signer account key (Solana Pay convention), so it needn't be a keypair or on-curve.
- */
-export function newReference(): string {
-  return getAddressDecoder().decode(crypto.getRandomValues(new Uint8Array(32)));
-}
-
 const intentKey = (reference: string) => `transfer-intent:v1:${reference}`;
-
-export function explorerUrl(sig: string, network: string): string {
-  const cluster = network === "mainnet" ? "" : `?cluster=${network}`;
-  return `https://explorer.solana.com/tx/${sig}${cluster}`;
-}
 
 async function senderWallet(deps: TransferDeps, session: PrivySession): Promise<string> {
   const user = await (deps.getUser ?? getPrivyUser)(session.privyUserId, deps.privy).catch(() => {
@@ -125,28 +106,12 @@ export async function prepareTransfer(
   });
 
   // Balance checks up front so we never hand the user a transaction that will fail.
-  const [balances, recipientAtaInfo] = await Promise.all([
-    getWalletBalances(deps.rpc, sender, deps.usdcMint),
-    deps.rpc
-      .getAccountInfo(built.recipientAta, { encoding: "base64", commitment: "confirmed" })
-      .send(),
-  ]);
-  const createsRecipientAccount = recipientAtaInfo.value === null;
-  const rent = createsRecipientAccount
-    ? await deps.rpc.getMinimumBalanceForRentExemption(TOKEN_ACCOUNT_SIZE).send()
-    : 0n;
-  if (balances.tokenBaseUnits < amountBaseUnits) {
-    throw new AppError(400, "insufficient_usdc", "Not enough USDC for this transfer");
-  }
-  if (balances.lamports < FEE_BUFFER_LAMPORTS + rent) {
-    throw new AppError(
-      400,
-      "insufficient_sol",
-      createsRecipientAccount
-        ? "Not enough SOL for the network fee and the recipient's new token account"
-        : "Not enough SOL for the network fee",
-    );
-  }
+  const { createsRecipientAccount } = await assertCanPay(deps.rpc, {
+    sender,
+    mint: deps.usdcMint,
+    amountBaseUnits,
+    recipientAta: built.recipientAta,
+  });
 
   const createdAt = new Date();
   const intent: Intent = {
@@ -187,49 +152,11 @@ export async function submitTransfer(
   const intent = await loadOwnedIntent(deps, session, input.reference);
   if (intent.signature) return transferStatus(deps, session, input.reference);
 
-  let wire: Uint8Array;
-  let tx: ReturnType<ReturnType<typeof getTransactionDecoder>["decode"]>;
-  try {
-    wire = base64ToBytes(input.signedTransaction);
-    tx = getTransactionDecoder().decode(wire);
-  } catch {
-    throw new AppError(400, "invalid_transaction", "Signed transaction could not be decoded");
-  }
-  // The user must have signed exactly the message we prepared — nothing swapped or added.
-  if (bytesToBase64(tx.messageBytes) !== intent.messageBase64) {
-    throw new AppError(
-      400,
-      "transaction_mismatch",
-      "Signed transaction does not match the prepared transfer",
-    );
-  }
-  const senderSig = tx.signatures[address(intent.sender)];
-  if (!senderSig) throw new AppError(400, "unsigned", "Transaction is not signed by your wallet");
-
-  const sig = getSignatureFromTransaction(tx);
-  try {
-    await deps.rpc
-      .sendTransaction(input.signedTransaction as never, {
-        encoding: "base64",
-        preflightCommitment: "confirmed",
-        maxRetries: 5n,
-      })
-      .send();
-  } catch (err) {
-    // Preflight failures carry the simulation logs; they're public chain data, safe to log.
-    const e = err as Error & { context?: Record<string, unknown>; cause?: unknown };
-    const cause = e.cause as (Error & { context?: Record<string, unknown> }) | undefined;
-    console.warn("sendTransaction failed:", e.message, {
-      cause: cause?.message,
-      logs: e.context?.logs ?? cause?.context?.logs,
-      err: e.context?.err ?? cause?.context?.err ?? cause?.context?.__code,
-    });
-    throw new AppError(
-      502,
-      "broadcast_failed",
-      "The network rejected the transaction. Nothing was sent.",
-    );
-  }
+  const sig = await checkAndBroadcast(deps.rpc, {
+    signedTransaction: input.signedTransaction,
+    expectedMessageBase64: intent.messageBase64,
+    sender: intent.sender,
+  });
   intent.signature = sig;
   await deps.kv.put(intentKey(input.reference), JSON.stringify(intent), {
     expirationTtl: INTENT_TTL_SECONDS,
@@ -303,5 +230,32 @@ export async function transferStatus(
     status: verdict.status,
     reason: verdict.status === "review" ? verdict.reason : undefined,
     receivedBaseUnits: verdict.receivedBaseUnits.toString(),
+    settledAt: tx.blockTime ? new Date(Number(tx.blockTime) * 1000).toISOString() : undefined,
+  };
+}
+
+/** The finalized transfer's facts for history (needs the owned intent). */
+export async function transferRecord(
+  deps: TransferDeps,
+  session: PrivySession,
+  status: TransferStatusResponse,
+) {
+  if (
+    status.status !== "verified" ||
+    !status.signature ||
+    !status.receivedBaseUnits ||
+    !status.settledAt
+  ) {
+    return null;
+  }
+  const intent = await loadOwnedIntent(deps, session, status.reference);
+  return {
+    signature: status.signature,
+    sender: intent.sender,
+    recipient: intent.recipient,
+    mint: intent.mint,
+    baseUnits: status.receivedBaseUnits,
+    network: intent.network,
+    blockTime: status.settledAt,
   };
 }

@@ -33,6 +33,7 @@ const json = (body: unknown) =>
 const ok = (id: number, result: unknown) => json({ jsonrpc: "2.0", id, result });
 const ctx = { context: { slot: 100 } };
 
+const nhostWrites: string[] = [];
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   rpcState = { lamports: 1_000_000_000, usdc: "20000000", recipientAtaExists: false, sent: [] };
@@ -40,6 +41,32 @@ beforeEach(() => {
     const req = input instanceof Request ? input : new Request(String(input), init);
     const url = new URL(req.url);
     if (url.hostname === "auth.privy.io") return json(jwks);
+    if (req.url === "https://nhost.test/v1/graphql") {
+      // requireAuth maps the Privy DID to an app user; transfer history inserts are accepted.
+      const { query, variables } = (await req.json()) as {
+        query: string;
+        variables: { privyUserId?: string };
+      };
+      if (query.includes("FindAppUser")) {
+        return json({
+          data: {
+            app_users: [
+              {
+                id: `user-${variables.privyUserId}`,
+                privy_user_id: variables.privyUserId,
+                wallet_address: null,
+                email: null,
+                business_name: null,
+                billing_details: {},
+                reporting_currency: "usd",
+              },
+            ],
+          },
+        });
+      }
+      nhostWrites.push(query);
+      return json({ data: { insert_payments_one: { id: "p1" } } });
+    }
     if (url.hostname === "api.privy.io") {
       return json({
         id: "did:privy:alice",

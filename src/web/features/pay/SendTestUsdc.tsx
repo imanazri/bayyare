@@ -8,6 +8,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiRequestError } from "@web/lib/api";
 import { useApi } from "@web/lib/useApi";
+import { base64ToBytes, bytesToBase64, describeError, isUserCancel } from "@web/lib/wallet-signing";
 import { useEffect, useState } from "react";
 
 type Phase =
@@ -81,7 +82,7 @@ export function SendTestUsdc({ me }: { me: MeResponse }) {
       const message =
         err instanceof ApiRequestError
           ? err.message
-          : /reject|cancel|denied|closed/i.test(detail)
+          : isUserCancel(detail)
             ? "You cancelled the approval. Nothing was sent."
             : step === "sign"
               ? "Signing failed. Nothing was sent."
@@ -234,33 +235,4 @@ function StatusPanel({
       )}
     </div>
   );
-}
-
-/** Readable error text for the Details panel. Never contains secrets (client-side errors only). */
-function describeError(err: unknown): string {
-  if (err instanceof ApiRequestError)
-    return `${err.status} ${err.error.code}: ${err.error.message}`;
-  if (err instanceof Error) {
-    const extra =
-      (err as { code?: unknown; cause?: unknown }).code ?? (err as { cause?: unknown }).cause;
-    return `${err.name}: ${err.message}${extra ? ` (${String(extra)})` : ""}`;
-  }
-  try {
-    return JSON.stringify(err);
-  } catch {
-    return String(err);
-  }
-}
-
-function base64ToBytes(value: string): Uint8Array {
-  const bin = atob(value);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return btoa(bin);
 }

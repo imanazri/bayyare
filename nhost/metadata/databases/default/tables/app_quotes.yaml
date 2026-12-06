@@ -1,0 +1,12 @@
+table:
+  name: quotes
+  schema: app
+configuration:
+  column_config: {}
+  custom_column_names: {}
+  custom_name: quotes
+  custom_root_fields: {}
+object_relationships:
+  - name: invoice
+    using:
+      foreign_key_constraint_on: invoice_id

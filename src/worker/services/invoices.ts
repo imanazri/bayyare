@@ -3,6 +3,7 @@
 // recipient wallet and the contact/business snapshots (the DB enforces the freeze too).
 import type { InvoiceDirection } from "@shared/domain";
 import { computeInvoiceTotals } from "@shared/money/invoice";
+import { usdcBaseUnitsToDecimalString } from "@shared/money/usdc";
 import type {
   BusinessSnapshot,
   createInvoiceInput,
@@ -12,6 +13,7 @@ import type {
   PublicInvoiceDto,
   updateInvoiceInput,
 } from "@shared/schemas/invoice";
+import type { PaymentDto, QuoteDto } from "@shared/schemas/payment";
 import type { z } from "zod";
 import { type NhostClient, NhostError } from "../adapters/nhost/client";
 import {
@@ -28,12 +30,15 @@ import {
   markVoid,
   updateDraft,
 } from "../adapters/nhost/invoices";
+import type { PaymentRecord } from "../adapters/nhost/payments";
 import { bytesToBase64 } from "../adapters/solana/transfer";
 import { AppError } from "../middleware/errors";
 import { getOwnContact } from "./contacts";
 import { dbUnavailable, withDb } from "./db";
 import { assertSupportedFiat, type MarketDeps } from "./market";
 import { loadOwnProfile, toBillingDetails } from "./profile";
+import { createQuote, type QuoteDeps } from "./quote";
+import { explorerUrl } from "./solana-tx";
 
 export type InvoiceDeps = { db: NhostClient; market: MarketDeps; now?: () => Date };
 
@@ -87,6 +92,27 @@ export function toInvoiceDto(r: InvoiceRecord): InvoiceDto {
     contactSnapshot: r.contactSnapshot as InvoiceContactSnapshot | null,
     issuedAt: r.issuedAt,
     updatedAt: r.updatedAt,
+    payments: r.payments.map(toPaymentDto),
+  };
+}
+
+export function toPaymentDto(p: PaymentRecord): PaymentDto {
+  return {
+    id: p.id,
+    type: p.type,
+    status: p.status,
+    reviewReason: p.reviewReason,
+    signature: p.signature,
+    explorerUrl: explorerUrl(p.signature, p.network),
+    sender: p.sender,
+    recipient: p.recipient,
+    usdcAmount: usdcBaseUnitsToDecimalString(BigInt(p.tokenAmountBaseUnits)),
+    network: p.network,
+    settledAt: p.settlementTime,
+    reportingCurrency: p.reportingCurrency,
+    reportingPrice: p.reportingPrice,
+    reportingValue: p.reportingValue,
+    valuationTimestamp: p.valuationTimestamp,
   };
 }
 
@@ -403,5 +429,41 @@ export async function getPublicInvoice(
     billedTo: { name: snap.name ?? "" },
     recipientWallet: inv.recipientWallet,
     network,
+    receipt: receiptFor(inv),
   };
+}
+
+/** The settling payment (finalized first, else one under review) for the public receipt. */
+function receiptFor(inv: InvoiceRecord): PublicInvoiceDto["receipt"] {
+  if (inv.status !== "paid" && inv.status !== "review") return null;
+  const p =
+    inv.payments.find((x) => x.status === "finalized") ??
+    inv.payments.find((x) => x.status === "review");
+  if (!p) return null;
+  return {
+    signature: p.signature,
+    explorerUrl: explorerUrl(p.signature, p.network),
+    usdcAmount: usdcBaseUnitsToDecimalString(BigInt(p.tokenAmountBaseUnits)),
+    settledAt: p.settlementTime,
+  };
+}
+
+// ── quotes ──────────────────────────────────────────────────────────────────────────────────
+
+/** Customer paying a receivable through its public link. */
+export async function quotePublicInvoice(deps: QuoteDeps, token: string): Promise<QuoteDto> {
+  if (!TOKEN_RE.test(token)) throw new AppError(404, "not_found", "This payment link is invalid");
+  const inv = await withDb(() => getInvoiceByPublicToken(deps.db, token));
+  if (!inv) throw new AppError(404, "not_found", "This payment link is invalid");
+  return createQuote(deps, inv);
+}
+
+/** Owner paying a supplier bill. */
+export async function quoteOwnBill(deps: QuoteDeps, userId: string, id: string): Promise<QuoteDto> {
+  const inv = await withDb(() => getInvoice(deps.db, userId, id));
+  if (!inv) throw notFound();
+  if (inv.direction !== "PAYABLE") {
+    throw new AppError(400, "invalid_request", "Customers pay invoices through the payment link");
+  }
+  return createQuote(deps, inv);
 }

@@ -1,6 +1,7 @@
 import { InvoiceDirection, type InvoiceStatus } from "@shared/domain";
 import { z } from "zod";
 import { currencyCode, decimalString, isoDate, optionalText, percentString, uuid } from "./common";
+import type { PaymentDto } from "./payment";
 
 export const invoiceItemInput = z.object({
   description: z.string().trim().min(1, "Describe the item").max(500),
@@ -97,6 +98,8 @@ export type InvoiceDto = InvoiceSummaryDto & {
   contactSnapshot: InvoiceContactSnapshot | null;
   issuedAt: string | null;
   updatedAt: string;
+  /** On-chain settlements recorded against this invoice/bill (newest first). */
+  payments: PaymentDto[];
 };
 
 export type InvoicesResponse = { invoices: InvoiceSummaryDto[] };
@@ -120,4 +123,11 @@ export type PublicInvoiceDto = {
   billedTo: { name: string };
   recipientWallet: string;
   network: string;
+  /** Receipt of the settling payment once the invoice is paid (or under review). */
+  receipt: {
+    signature: string;
+    explorerUrl: string;
+    usdcAmount: string;
+    settledAt: string;
+  } | null;
 };

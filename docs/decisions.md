@@ -103,3 +103,29 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
   - Bun scripts that import worker code need `--tsconfig-override=tsconfig.worker.json` for the `@shared` alias.
   - The auth middleware caches the JWKS per isolate, so route tests share one signing key per file.
   - `Intl.NumberFormat.format` gets the decimal **string** (exact), and TS's lib typing needs a cast for that overload.
+
+## 2026-12-06 — Phase 2: payment engine
+- **Schema** (`1765008300000_create_quotes_payments`): `app.quotes` (immutable except `status`, enforced by trigger) and `app.payments` (signature unique; `EXTERNAL_TRANSFER` ⇔ no invoice; once set, the valuation can never change). Both tracked with no role permissions. **`app.settle_payment(...)`** is tracked as an admin-only mutation. It locks the invoice, inserts idempotently by signature, then marks the invoice and quote paid or flags `review` (`late`, `underpaid`, `overpaid`, `invoice_already_paid`, `invoice_<status>`). A second payment on a paid invoice is recorded as review, and the invoice stays paid.
+- **Routes:**
+  - `POST /api/public/invoices/:token/quote` (customer, rate-limited)
+  - `POST /api/invoices/:id/quote` (owner, bills only)
+  - `POST /api/payments/prepare|submit` (Privy session; a customer needs no business profile; bills only by their owner)
+  - `POST /api/payments/verify` (public, rate-limited; re-checks the chain by reference)
+- **Quotes:**
+  - `ceil(total / price, 6 dp)` from a fresh `/simple/price`. Refused when the price is stale or CoinGecko is down (no substitution), or when USDC/USD is outside `[USDC_DEPEG_MIN, USDC_DEPEG_MAX]`.
+  - Expire after `QUOTE_TTL_SECONDS`. A new quote supersedes the older active ones.
+  - Quoting is blocked while a submitted payment for the invoice is in flight (KV marker, 180 s).
+- **Payer rules:** a receivable can be paid from **any** wallet (the verifier's sender check is optional and it reports the actual payer). Bills must come from the owner's wallet. The recipient ATA, its owner, the configured mint, the exact amount, the reference and `finalized` are always required. Transactions that don't credit the invoice recipient are ignored, not recorded.
+- **Submit** only broadcasts the exact prepared message signed by the payer, and refuses after quote expiry plus 15 s grace. The intent lives in KV (`payment-intent:v1:<ref>`, 1 h).
+- **Reporting valuation** is captured at settlement in the owner's reporting currency, with CoinGecko's timestamp. It's stored as null, never fabricated, if prices are unavailable.
+- **Cron** (`jobs/reconcile.ts`, every minute) settles quotes from the last 30 min on still-open invoices, so payments complete without the payer's browser.
+- **Wallet transfers** (`/api/transfers/*`, now `requireAuth`) are recorded as `EXTERNAL_TRANSFER` once verified. They're history only and never business income or expense.
+- **Gate verified live (2026-12-06)**, using two real Devnet transfers (refs `97jk…`, `3quB…`) attached to test quotes on hosted Nhost:
+  - Three concurrent verifies produced exactly one payment, with the real signature and sender recorded and the invoice paid. The MYR valuation was captured.
+  - Re-verifying is idempotent, the public receipt works, and quoting a paid invoice is refused.
+  - A 0.6 USDC quote paid with 0.5 went to review (underpaid).
+  - SQL-level settles flagged late and duplicate payments correctly, and rejected an invalid verdict.
+  - The quote and valuation immutability triggers hold.
+  - A live quote through the dev server returned ¥1,500 → 9.336987 USDC.
+  - The test rows were deleted.
+- **Still to do on a real phone:** a customer pays an invoice link and the owner pays a bill, both through Privy.

@@ -52,3 +52,20 @@ export function localIsoDate(offsetDays = 0): string {
   const day = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${m}-${day}`;
 }
+
+/** ISO timestamp → "6 Dec 2026, 14:05" in the viewer's local time. */
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(d);
+}
+
+/** "7mqxAbc…kM4p" for addresses and signatures (display only; always offer the full value too). */
+export function shortenMiddle(value: string, keep = 4): string {
+  return value.length <= keep * 2 + 1 ? value : `${value.slice(0, keep)}…${value.slice(-keep)}`;
+}
+
+/** Trim trailing fractional zeros from a decimal string: "151.230000" → "151.23". No floats. */
+export function trimDecimal(value: string): string {
+  return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
+}

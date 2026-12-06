@@ -37,4 +37,6 @@ export type TransferStatusResponse = {
   signature: string | null;
   receivedBaseUnits?: string;
   explorerUrl: string | null;
+  /** Block time of the finalized transaction (ISO). */
+  settledAt?: string;
 };

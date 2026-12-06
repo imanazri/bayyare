@@ -1,5 +1,7 @@
 import type { InvoiceDirection } from "@shared/domain";
 import type { InvoiceDto } from "@shared/schemas/invoice";
+import type { QuoteDto } from "@shared/schemas/payment";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button, ButtonLink } from "@web/components/ui/Button";
 import { Card } from "@web/components/ui/Card";
 import { CopyValue } from "@web/components/ui/CopyValue";
@@ -9,7 +11,11 @@ import { formatDate } from "@web/components/ui/format";
 import { PageHeader } from "@web/components/ui/PageHeader";
 import { ErrorState, LoadingState } from "@web/components/ui/States";
 import { StatusBadge } from "@web/components/ui/StatusBadge";
+import { PaymentsList } from "@web/features/payments/PaymentsList";
+import { PayWithUsdc } from "@web/features/payments/PayWithUsdc";
+import { useKeepPayMounted } from "@web/features/payments/useKeepPayMounted";
 import { ApiRequestError } from "@web/lib/api";
+import { useApi } from "@web/lib/useApi";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { DIRECTION } from "./direction";
@@ -105,19 +111,61 @@ function InvoiceDetail({ invoice }: { invoice: InvoiceDto }) {
         </Card>
       )}
 
-      {invoice.direction === "PAYABLE" && invoice.status === "open" && (
-        <Card>
-          <Button className="w-full" disabled>
-            Pay with USDC
-          </Button>
-          <p className="mt-2 text-center text-neutral-500 text-xs">
-            Payment opens in the next phase.
-          </p>
-        </Card>
-      )}
+      {invoice.direction === "PAYABLE" && <BillPayment invoice={invoice} />}
+
+      <PaymentsList payments={invoice.payments ?? []} />
 
       <Actions invoice={invoice} />
     </>
+  );
+}
+
+function BillPayment({ invoice }: { invoice: InvoiceDto }) {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  const refetch = useInvoice(invoice.id).refetch;
+  const showPay = useKeepPayMounted(invoice.status);
+
+  if (invoice.status === "pending" && !showPay) {
+    return (
+      <Card className="flex flex-col gap-2">
+        <p className="font-medium">A payment is being confirmed on Solana.</p>
+        <p className="text-neutral-600 text-sm">Don't pay again while it's pending.</p>
+        <Button variant="secondary" onClick={() => void refetch()}>
+          Check again
+        </Button>
+      </Card>
+    );
+  }
+  if (!showPay) return null;
+
+  return (
+    <section className="flex flex-col gap-3" aria-labelledby="pay-bill-heading">
+      <h2 id="pay-bill-heading" className="font-semibold">
+        Pay this bill
+      </h2>
+      {invoice.recipientWallet && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm" role="note">
+          <p className="font-medium text-amber-900">
+            Check the supplier wallet address out-of-band before paying
+          </p>
+          <p className="mt-1 text-amber-900 text-xs">
+            Confirm it with the supplier by phone or another channel. USDC sent to a wrong address
+            can't be recovered.
+          </p>
+          <p className="mt-2 break-all font-mono text-xs">{invoice.recipientWallet}</p>
+        </div>
+      )}
+      <PayWithUsdc
+        getQuote={() =>
+          api<QuoteDto>(`/invoices/${encodeURIComponent(invoice.id)}/quote`, { method: "POST" })
+        }
+        onSettled={() => {
+          void queryClient.invalidateQueries({ queryKey: ["invoice", invoice.id] });
+          void queryClient.invalidateQueries({ queryKey: ["invoices", "PAYABLE"] });
+        }}
+      />
+    </section>
   );
 }
 

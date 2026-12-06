@@ -21,7 +21,7 @@ Libraries: `@solana/kit`, `@solana-program/token`, `@solana-program/system`. Don
 5. The server prepares the parameters (`POST /api/payments/prepare`). The client builds or receives the transaction and the **user signs in Privy** (embedded Solana wallet). The server never signs and never holds keys.
 6. Before signing, check the SOL balance for fees and rent and the USDC balance. Show clear errors when either is short, and don't build a transaction that will fail.
 
-## Verification checklist (`services/payment-verification.ts`)
+## Verification checklist (`services/verify-transfer.ts`, driven by `services/payments.ts`)
 A payment is valid only if **all** of these hold. A client-sent signature is only a hint.
 - [ ] The transaction exists at **`finalized`** commitment and `meta.err === null`.
 - [ ] The configured network (RPC) matches.
@@ -29,7 +29,7 @@ A payment is valid only if **all** of these hold. A client-sent signature is onl
 - [ ] The destination is the expected recipient **ATA**, and that ATA's **owner** equals the invoice's recipient wallet snapshot.
 - [ ] The received amount, taken from pre/post token balances of the recipient ATA, is compared to the quote: equal → paid, less → `review` (underpaid), more → `review` (overpaid).
 - [ ] The account keys include the `quote.reference`.
-- [ ] For outgoing payments (bills, transfers), the signer or source owner equals the user's wallet.
+- [ ] For outgoing payments (bills, transfers), the signer or source owner equals the user's wallet. Receivables may be paid from any wallet (`sender: null`), and the verifier reports the actual payer.
 - [ ] The signature hasn't been recorded before (unique constraint in `payments`).
 - [ ] Quote timing: if the block time is after `quote.expires_at`, record the transfer **and** flag it `review`. Never ignore received funds.
 
@@ -41,6 +41,10 @@ Call the single Postgres settlement function (see `nhost-schema-change`) with th
 - Payment: `pending → finalized | failed | review`.
 - Quote: `active → paid | expired | superseded`.
 - The UI shows `pending` until reconciliation decides. It never enables a retry while a payment for that invoice is pending, and it never retries or refunds automatically.
+
+## Where things live
+- Quotes: `services/quote.ts`. Prepare, submit, verify and settle: `services/payments.ts`. Shared tx steps: `services/solana-tx.ts`.
+- DB access: `adapters/nhost/payments.ts`. Settlement SQL: migration `1765008300000_create_quotes_payments`.
 
 ## Reconciliation (`jobs/reconcile.ts`, Cron every minute)
 1. Load `active`/recently expired quotes and `pending` payments, bounded by age and batch size.

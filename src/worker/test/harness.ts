@@ -27,6 +27,12 @@ function getKeys() {
 export async function createHarness() {
   const { privateKey, jwks } = await getKeys();
   const calls: GraphQLCall[] = [];
+  /** USDC prices per currency as decimal strings; null = CoinGecko down. */
+  const market: { prices: Record<string, string> | null; updatedAt: () => number } = {
+    prices: { usd: "1.0001", eur: "0.92", jpy: "150.5", myr: "4.4" },
+    updatedAt: () => Math.floor(Date.now() / 1000) - 10,
+  };
+  let rpcHandler: ((method: string, params: unknown[]) => unknown) | undefined;
   let handlers: Record<string, HasuraHandler> = {};
 
   /** App users by DID → stable ids, so requireAuth resolves without per-test setup. */
@@ -68,6 +74,19 @@ export async function createHarness() {
     ) {
       return json(["usd", "eur", "jpy", "myr", "btc"]);
     }
+    if (url.hostname.endsWith("coingecko.com") && url.pathname.endsWith("/simple/price")) {
+      if (!market.prices) return new Response("down", { status: 503 });
+      // CoinGecko sends JSON numbers; write them unquoted so parsing matches production.
+      const fields = Object.entries(market.prices).map(([k, v]) => `"${k}":${v}`);
+      fields.push(`"last_updated_at":${market.updatedAt()}`);
+      return new Response(`{"usd-coin":{${fields.join(",")}}}`, {
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (rpcHandler && url.hostname === "solana.test") {
+      const body = (await req.json()) as { id: number; method: string; params: unknown[] };
+      return json({ jsonrpc: "2.0", id: body.id, result: rpcHandler(body.method, body.params) });
+    }
     return new Response(`unexpected outbound fetch: ${req.url}`, { status: 500 });
   });
 
@@ -92,6 +111,11 @@ export async function createHarness() {
         .setIssuedAt(now)
         .setExpirationTime(now + 3600)
         .sign(privateKey);
+    },
+    market,
+    /** Answer Solana JSON-RPC calls (url https://solana.test) with `result` values. */
+    rpc(handler: (method: string, params: unknown[]) => unknown) {
+      rpcHandler = handler;
     },
     restore: () => spy.mockRestore(),
   };

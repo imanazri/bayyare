@@ -6,8 +6,9 @@ import {
 } from "./verify-transfer";
 
 const MINT = "USDCmint1111111111111111111111111111111111";
-const expected: ExpectedTransfer = {
-  sender: "Sender1111111111111111111111111111111111111",
+const SENDER = "Sender1111111111111111111111111111111111111";
+const expected: ExpectedTransfer & { sender: string } = {
+  sender: SENDER,
   recipient: "Recipient11111111111111111111111111111111111",
   recipientAta: "RecipAta111111111111111111111111111111111111",
   mint: MINT,
@@ -85,7 +86,23 @@ describe("verifyUsdcTransfer", () => {
     expect(verifyUsdcTransfer(tx({ recipPre: null }), expected)).toEqual({
       status: "verified",
       receivedBaseUnits: 1_250_000n,
+      payer: SENDER,
     });
+  });
+
+  it("accepts any payer when no sender is required (customer paying a receivable)", () => {
+    expect(verifyUsdcTransfer(tx(), { ...expected, sender: null })).toEqual({
+      status: "verified",
+      receivedBaseUnits: 1_250_000n,
+      payer: SENDER,
+    });
+    // ...but the recipient, mint, reference and amount checks still apply.
+    expect(
+      verifyUsdcTransfer(tx({ recipOwner: "Attacker111111111111111111111111111111111111" }), {
+        ...expected,
+        sender: null,
+      }),
+    ).toMatchObject({ status: "failed" });
   });
 
   it("uses the balance delta, not the post balance, for an existing ATA", () => {

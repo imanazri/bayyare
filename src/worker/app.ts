@@ -6,6 +6,7 @@ import { currencies } from "./routes/currencies";
 import { health } from "./routes/health";
 import { invoices } from "./routes/invoices";
 import { me } from "./routes/me";
+import { payments } from "./routes/payments";
 import { prices } from "./routes/prices";
 import { profile } from "./routes/profile";
 import { publicRoutes } from "./routes/public";
@@ -23,7 +24,8 @@ app.route("/transfers", transfers);
 app.route("/profile", profile);
 app.route("/contacts", contacts);
 app.route("/invoices", invoices);
-// TODO(phase 2): quotes, payments; (phase 3): dashboard
+app.route("/payments", payments);
+// TODO(phase 3): dashboard
 
 app.notFound((c) => c.json({ error: { code: "not_found", message: "Route not found" } }, 404));
 app.onError(onError);

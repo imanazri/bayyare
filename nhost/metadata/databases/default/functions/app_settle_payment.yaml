@@ -1,0 +1,7 @@
+function:
+  name: settle_payment
+  schema: app
+configuration:
+  custom_name: settle_payment
+  custom_root_fields: {}
+  exposed_as: mutation

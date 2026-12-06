@@ -1,18 +1,23 @@
+import { usePrivy } from "@privy-io/react-auth";
 import type { PublicInvoiceDto } from "@shared/schemas/invoice";
-import { useQuery } from "@tanstack/react-query";
+import type { QuoteDto } from "@shared/schemas/payment";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@web/components/ui/Button";
 import { Card } from "@web/components/ui/Card";
 import { CopyValue } from "@web/components/ui/CopyValue";
 import { DevnetBadge, networkLabel } from "@web/components/ui/DevnetBadge";
 import { errorMessage } from "@web/components/ui/form-errors";
-import { formatDate } from "@web/components/ui/format";
+import { formatDate, formatDateTime } from "@web/components/ui/format";
 import { EmptyState, ErrorState, LoadingState } from "@web/components/ui/States";
 import { StatusBadge } from "@web/components/ui/StatusBadge";
 import { ItemsTable, SettlementNote, TotalsTable } from "@web/features/invoices/InvoiceAmounts";
+import { ExplorerLink, UsdcAmount } from "@web/features/payments/PaymentBits";
+import { PayWithUsdc } from "@web/features/payments/PayWithUsdc";
+import { useKeepPayMounted } from "@web/features/payments/useKeepPayMounted";
 import { ApiRequestError, api } from "@web/lib/api";
 import { useParams } from "react-router";
 
-/** Public, no login: the payer's view of an issued invoice. */
+/** Public: anyone can view; paying needs a Privy sign-in (no business profile). */
 export function CheckoutPage() {
   const { token = "" } = useParams();
   const invoice = useQuery({
@@ -33,14 +38,28 @@ export function CheckoutPage() {
       {invoice.isError && !notFound && (
         <ErrorState message={errorMessage(invoice.error)} onRetry={() => void invoice.refetch()} />
       )}
-      {invoice.data && <PublicInvoice invoice={invoice.data} />}
+      {invoice.data && (
+        <PublicInvoice
+          invoice={invoice.data}
+          token={token}
+          onRefresh={() => void invoice.refetch()}
+        />
+      )}
     </main>
   );
 }
 
-function PublicInvoice({ invoice }: { invoice: PublicInvoiceDto }) {
+function PublicInvoice({
+  invoice,
+  token,
+  onRefresh,
+}: {
+  invoice: PublicInvoiceDto;
+  token: string;
+  onRefresh: () => void;
+}) {
   const { business } = invoice;
-  const payable = invoice.status === "open";
+  const showPay = useKeepPayMounted(invoice.status);
 
   return (
     <>
@@ -98,28 +117,115 @@ function PublicInvoice({ invoice }: { invoice: PublicInvoiceDto }) {
         </p>
       </Card>
 
-      {payable ? (
-        <Card>
-          <Button className="w-full" disabled>
-            Pay with USDC
-          </Button>
-          <p className="mt-2 text-center text-neutral-500 text-xs">
-            Payment opens in the next phase.
-          </p>
-        </Card>
+      {showPay ? (
+        <CheckoutPay token={token} />
       ) : (
-        <p className="text-center text-neutral-600 text-sm">
-          {invoice.status === "paid"
-            ? "This invoice has been paid."
-            : invoice.status === "void"
-              ? "This invoice was voided and can't be paid."
-              : invoice.status === "pending"
-                ? "A payment is being confirmed on-chain."
-                : invoice.status === "review"
-                  ? "A payment was received and is being reviewed."
-                  : "This invoice isn't payable yet."}
-        </p>
+        <CheckoutOutcome invoice={invoice} onRefresh={onRefresh} />
       )}
     </>
+  );
+}
+
+/** Sign in (any Privy user, no business profile needed), then pay with the public quote endpoint. */
+function CheckoutPay({ token }: { token: string }) {
+  const { ready, authenticated, login } = usePrivy();
+  const queryClient = useQueryClient();
+
+  if (!ready) return <LoadingState label="Loading sign-in…" />;
+
+  if (!authenticated) {
+    return (
+      <Card className="flex flex-col gap-2">
+        <Button className="w-full" onClick={() => login()}>
+          Sign in to pay
+        </Button>
+        <p className="text-center text-neutral-500 text-xs">
+          No account setup needed — a Solana wallet is created for you. You approve every transfer.
+        </p>
+      </Card>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-2" aria-labelledby="pay-heading">
+      <h2 id="pay-heading" className="font-semibold">
+        Pay with USDC
+      </h2>
+      <PayWithUsdc
+        getQuote={() =>
+          api<QuoteDto>(`/public/invoices/${encodeURIComponent(token)}/quote`, { method: "POST" })
+        }
+        onSettled={() =>
+          void queryClient.invalidateQueries({ queryKey: ["public-invoice", token] })
+        }
+      />
+    </section>
+  );
+}
+
+function CheckoutOutcome({
+  invoice,
+  onRefresh,
+}: {
+  invoice: PublicInvoiceDto;
+  onRefresh: () => void;
+}) {
+  const { receipt } = invoice;
+
+  if (invoice.status === "paid" || invoice.status === "review") {
+    const review = invoice.status === "review";
+    return (
+      <Card
+        className={`flex flex-col gap-2 ${review ? "border-amber-200 bg-amber-50" : "border-green-200 bg-green-50"}`}
+      >
+        <p className={`font-semibold ${review ? "text-amber-900" : "text-green-900"}`}>
+          {review ? "Payment received — under review" : "Paid · verified on-chain"}
+        </p>
+        {review && (
+          <p className="text-amber-900 text-sm">
+            A payment arrived but didn't match the quote exactly. The business will check it and
+            follow up. Don't pay again.
+          </p>
+        )}
+        {receipt ? (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-neutral-600">Amount</dt>
+            <dd className="text-right">
+              <UsdcAmount amount={receipt.usdcAmount} network={invoice.network} />
+            </dd>
+            <dt className="text-neutral-600">Settled</dt>
+            <dd className="text-right">{formatDateTime(receipt.settledAt)}</dd>
+            <dt className="self-center text-neutral-600">Transaction</dt>
+            <dd className="text-right">
+              <ExplorerLink signature={receipt.signature} url={receipt.explorerUrl} />
+            </dd>
+          </dl>
+        ) : (
+          <p className="text-neutral-600 text-sm">Receipt details are not available yet.</p>
+        )}
+      </Card>
+    );
+  }
+
+  if (invoice.status === "pending") {
+    return (
+      <Card className="flex flex-col gap-2">
+        <p className="font-medium">A payment is being confirmed on Solana.</p>
+        <p className="text-neutral-600 text-sm">
+          This usually takes under a minute. Don't pay again while it's pending.
+        </p>
+        <Button variant="secondary" onClick={onRefresh}>
+          Check again
+        </Button>
+      </Card>
+    );
+  }
+
+  return (
+    <p className="text-center text-neutral-600 text-sm">
+      {invoice.status === "void"
+        ? "This invoice was cancelled and can't be paid."
+        : "This invoice isn't payable yet."}
+    </p>
   );
 }

@@ -3,6 +3,7 @@
 // an owned invoice. The DB also locks items/amounts once an invoice leaves draft (triggers).
 import type { InvoiceDirection, InvoiceStatus } from "@shared/domain";
 import type { NhostClient } from "./client";
+import { PAYMENT_FIELDS, type PaymentRecord, type PaymentRow, toPayment } from "./payments";
 
 export type InvoiceItemRecord = {
   id: string;
@@ -41,6 +42,8 @@ export type InvoiceRecord = {
   /** Live contact name (for drafts / list views). */
   contactName: string;
   items: InvoiceItemRecord[];
+  /** Only loaded by single-invoice reads (empty in lists). */
+  payments: PaymentRecord[];
 };
 
 /** Columns a service may write on create/update of a draft (totals are server-computed). */
@@ -110,6 +113,7 @@ type InvoiceRow = {
   updated_at: string;
   contact: { name: string } | null;
   items?: ItemRow[];
+  payments?: PaymentRow[];
 };
 
 const BASE_FIELDS = `id user_id contact_id direction invoice_number external_bill_ref description
@@ -117,7 +121,8 @@ const BASE_FIELDS = `id user_id contact_id direction invoice_number external_bil
   status public_token recipient_wallet contact_snapshot business_snapshot issued_at created_at updated_at
   contact { name }`;
 const FULL_FIELDS = `${BASE_FIELDS}
-  items(order_by: { sort_order: asc }) { id description quantity unit_price line_total sort_order }`;
+  items(order_by: { sort_order: asc }) { id description quantity unit_price line_total sort_order }
+  payments(order_by: { settlement_time: desc }) { ${PAYMENT_FIELDS} }`;
 
 /**
  * Hasura serialises Postgres `numeric` as a JSON string by default (HASURA_GRAPHQL_STRINGIFY_NUMERIC_TYPES
@@ -167,6 +172,7 @@ function toInvoice(r: InvoiceRow): InvoiceRecord {
     updatedAt: r.updated_at,
     contactName: r.contact?.name ?? "",
     items: (r.items ?? []).map(toItem),
+    payments: (r.payments ?? []).map(toPayment),
   };
 }
 

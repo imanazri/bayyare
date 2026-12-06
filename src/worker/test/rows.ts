@@ -49,5 +49,6 @@ export const invoiceRow = (over: Record<string, unknown> = {}) => ({
       sort_order: 0,
     },
   ],
+  payments: [],
   ...over,
 });

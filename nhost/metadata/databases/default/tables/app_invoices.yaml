@@ -21,3 +21,17 @@ array_relationships:
         table:
           name: invoice_items
           schema: app
+  - name: payments
+    using:
+      foreign_key_constraint_on:
+        column: invoice_id
+        table:
+          name: payments
+          schema: app
+  - name: quotes
+    using:
+      foreign_key_constraint_on:
+        column: invoice_id
+        table:
+          name: quotes
+          schema: app

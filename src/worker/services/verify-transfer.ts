@@ -3,7 +3,8 @@
 // A client-submitted signature is only a hint; every fact is re-derived from chain data here.
 
 export type ExpectedTransfer = {
-  sender: string;
+  /** Required payer (bills, transfers). Null = anyone may pay (customer paying a receivable). */
+  sender: string | null;
   recipient: string;
   recipientAta: string;
   mint: string;
@@ -34,8 +35,8 @@ export type ParsedTransaction = {
 };
 
 export type TransferVerdict =
-  | { status: "verified"; receivedBaseUnits: bigint }
-  | { status: "review"; reason: "underpaid" | "overpaid"; receivedBaseUnits: bigint }
+  | { status: "verified"; receivedBaseUnits: bigint; payer: string }
+  | { status: "review"; reason: "underpaid" | "overpaid"; receivedBaseUnits: bigint; payer: string }
   | {
       status: "failed";
       reason:
@@ -57,7 +58,7 @@ export function verifyUsdcTransfer(
   if (!keys.some((k) => k.pubkey === expected.reference)) {
     return { status: "failed", reason: "reference_missing" };
   }
-  if (!keys.some((k) => k.pubkey === expected.sender && k.signer)) {
+  if (expected.sender !== null && !keys.some((k) => k.pubkey === expected.sender && k.signer)) {
     return { status: "failed", reason: "sender_not_signer" };
   }
 
@@ -77,18 +78,22 @@ export function verifyUsdcTransfer(
   const received = recipientPost.amount - amountAt(pre, recipientIndex).amount;
   if (received <= 0n) return { status: "failed", reason: "recipient_not_credited" };
 
-  // Sender: some token account of the configured mint owned by the sender must be debited.
-  const senderDebited = post.some((p) => {
-    if (p.mint !== expected.mint || p.owner !== expected.sender) return false;
+  // Payer: the owner of a debited token account of the configured mint (must be the expected
+  // sender when one is required).
+  const debited = post.find((p) => {
+    if (p.mint !== expected.mint || !p.owner) return false;
+    if (expected.sender !== null && p.owner !== expected.sender) return false;
     return amountAt(pre, p.accountIndex).amount > BigInt(p.uiTokenAmount.amount);
   });
-  if (!senderDebited) return { status: "failed", reason: "sender_not_debited" };
+  if (!debited?.owner) return { status: "failed", reason: "sender_not_debited" };
+  const payer = debited.owner;
 
   if (received === expected.amountBaseUnits)
-    return { status: "verified", receivedBaseUnits: received };
+    return { status: "verified", receivedBaseUnits: received, payer };
   return {
     status: "review",
     reason: received < expected.amountBaseUnits ? "underpaid" : "overpaid",
     receivedBaseUnits: received,
+    payer,
   };
 }

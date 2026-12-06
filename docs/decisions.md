@@ -156,3 +156,12 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
 - **Known, not fixed (decisions):**
   - Invoice and contact lists render every row; 1,000 rows took about 0.5 s in desktop Chromium. Pagination is deferred until real volume exists.
   - Invoice totals have no upper bound (15 integer digits × 15). A total above about 10¹⁴ USDC can't be quoted, because base units are `numeric(20,0)`.
+
+## Landing page (2026-12-06)
+- Signed-out visitors see a one-page landing (`features/landing/LandingPage.tsx`, rendered by `AuthGate`) instead of the bare sign-in prompt. It has:
+  - a hero with the PLAN tagline;
+  - an illustrative example invoice, worked out with the app's real quote math;
+  - how it works, the benefits, and a "Good to know" section on scope.
+- **The CTAs go straight into a flow.** "Send an invoice" goes to `/invoices/new` and "Pay a supplier" to `/pay/bills/new`. Each opens Privy sign-in on that route, so once signed in the form is already open. The public checkout doesn't use the gate, so it's unaffected.
+- **The copy follows PLAN §16:** no "cheaper than banks" claims. The stated advantages are USDC reuse, on-chain verification and home-currency reporting. The page also states the scope: USDC only, no custody, no bank withdrawals, indicative prices, Devnet.
+- **Styling** stays in the current neutral look. The owner is doing the visual design and branding, and the earlier art-direction pass was reverted. The name shown is still the placeholder "Gecko Payments".

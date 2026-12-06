@@ -1,8 +1,18 @@
 import { PrivyProvider } from "@privy-io/react-auth";
+import { createSolanaRpc, createSolanaRpcSubscriptions } from "@solana/kit";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
 const privyAppId = import.meta.env.VITE_PRIVY_APP_ID as string | undefined;
+
+// Used only by Privy's signing UI (transaction preview). Public Devnet endpoint on purpose:
+// the Helius key stays server-side, and our Worker broadcasts the signed transaction.
+const solanaRpcs = {
+  "solana:devnet": {
+    rpc: createSolanaRpc("https://api.devnet.solana.com"),
+    rpcSubscriptions: createSolanaRpcSubscriptions("wss://api.devnet.solana.com"),
+  },
+};
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -31,6 +41,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
           solana: { createOnLogin: "users-without-wallets" },
           ethereum: { createOnLogin: "off" },
         },
+        solana: { rpcs: solanaRpcs },
       }}
     >
       <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>

@@ -61,3 +61,12 @@ Append new entries at the bottom. Format: date, decision, why, consequences.
 - GraphQL endpoint: `https://<subdomain>.graphql.<region>.nhost.run/v1`. The Hasura console/metadata endpoint is `https://<subdomain>.hasura.<region>.nhost.run`.
 - The admin secret is the project's GraphQL engine admin secret (`HASURA_GRAPHQL_ADMIN_SECRET`, exposed as the system env var `NHOST_ADMIN_SECRET`), sent as the `x-hasura-admin-secret` header. Find it under Dashboard → Settings → Secrets (or Environment Variables).
 - **Login spike verified end to end (2026-12-06):** Google login on a real phone through the quick tunnel created one embedded Solana wallet. Re-login reused it (no duplicates, no Ethereum wallet). Faucet funds (5 SOL, 20 USDC) showed on Home through `/api/me`.
+
+## 2026-12-06 — Devnet transfer spike (Phase 0 spike C)
+- **The server builds, the user signs, the server broadcasts.** `POST /api/transfers/prepare` builds an unsigned v0 tx: `CreateAssociatedTokenIdempotent` for the recipient, plus `TransferChecked` on `USDC_MINT` with the reference attached as a read-only account. The client signs with Privy `useSignTransaction`. `POST /api/transfers/submit` rejects anything whose message bytes differ from what was prepared, then broadcasts through Helius. `POST /api/transfers/status` finds the tx **by reference** at `finalized` and runs `verifyUsdcTransfer` (success, reference present, sender signed and debited, recipient ATA credited with the right mint and owner, exact amount, otherwise `review`).
+- **Signing UI uses the public Devnet RPC** (`config.solana.rpcs`), so the Helius key never reaches the browser.
+- **Reference = 32 random bytes as an address.** It's not a keypair, and it needn't be on-curve, since it's only ever a read-only non-signer key.
+- Balance checks happen before signing: USDC ≥ amount, and SOL ≥ fee buffer + rent (when the recipient's token account must be created).
+- Intents live in KV (`transfer-intent:v1:<reference>`, 1 h TTL) for the spike. Phase 2 replaces them with the `quotes`/`payments` tables and the atomic settlement function.
+- **Testing gotcha:** vitest resolves `@solana/assertions`' browser build, which throws unless `isSecureContext` is set. Production resolves the `workerd` build, which doesn't check. `src/test-setup.ts` sets `isSecureContext = true` (workerd is a secure server context).
+- The test plan was verified by simulating a built transfer on Devnet (`sigVerify: false`): ATA creation + TransferChecked with the reference attached succeeded, using 13,698 CU.

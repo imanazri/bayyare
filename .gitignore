@@ -16,3 +16,7 @@ dist/
 .context/
 .DS_Store
 *.log
+
+# nhost CLI local state
+.nhost/
+.secrets

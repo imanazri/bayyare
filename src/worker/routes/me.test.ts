@@ -5,11 +5,57 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 // Must match vitest.config.ts placeholder bindings.
 const APP_ID = "test-privy-app-id";
 const RPC_URL = "https://solana.test";
+const NHOST_URL = "https://nhost.test/v1/graphql";
+const ADMIN_SECRET = "test-admin-secret";
 const WALLET = "GrNg1XM2ctzeE2mXxXCfhcTUbejM8Z4z4wNVTy2FjMEz";
 
 let privateKey: CryptoKey;
 let jwks: { keys: unknown[] };
 let privyUserBody: unknown;
+
+// Minimal in-memory stand-in for Hasura's app_users operations.
+type Row = {
+  id: string;
+  privy_user_id: string;
+  wallet_address: string | null;
+  email: string | null;
+};
+let users: Row[];
+let nhostDown: boolean;
+let nhostOps: string[];
+async function fakeHasura(req: Request): Promise<Response> {
+  if (req.headers.get("x-hasura-admin-secret") !== ADMIN_SECRET) return json({ errors: [{}] });
+  if (nhostDown) return new Response("down", { status: 503 });
+  const { query, variables } = (await req.json()) as {
+    query: string;
+    variables: Record<string, string | null>;
+  };
+  const full = (r: Row) => ({ ...r, business_name: null, reporting_currency: "usd" });
+  const op = /^(query|mutation) (\w+)/.exec(query)?.[2] ?? "?";
+  nhostOps.push(op);
+  if (op === "FindAppUser") {
+    return json({
+      data: { app_users: users.filter((u) => u.privy_user_id === variables.privyUserId).map(full) },
+    });
+  }
+  if (op === "InsertAppUser") {
+    const row: Row = {
+      id: crypto.randomUUID(),
+      privy_user_id: String(variables.privyUserId),
+      wallet_address: null,
+      email: null,
+    };
+    users.push(row);
+    return json({ data: { insert_app_users_one: full(row) } });
+  }
+  if (op === "UpdateAppUserIdentity") {
+    const row = users.find((u) => u.id === variables.id);
+    if (row)
+      Object.assign(row, { wallet_address: variables.walletAddress, email: variables.email });
+    return json({ data: { update_app_users_by_pk: row ? full(row) : null } });
+  }
+  return json({ errors: [{ extensions: { code: "validation-failed" } }] });
+}
 
 beforeAll(async () => {
   const pair = await generateKeyPair("ES256");
@@ -24,6 +70,9 @@ const json = (body: unknown, status = 200) =>
 
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
+  users = [];
+  nhostDown = false;
+  nhostOps = [];
   privyUserBody = {
     id: "did:privy:alice",
     linked_accounts: [
@@ -40,6 +89,7 @@ beforeEach(() => {
     if (url.hostname === "api.privy.io" && url.pathname.startsWith("/v1/users/")) {
       return json(privyUserBody);
     }
+    if (req.url === NHOST_URL) return fakeHasura(req);
     if (req.url.startsWith(RPC_URL)) {
       const body = (await req.json()) as { id: number; method: string };
       const result =
@@ -108,6 +158,46 @@ describe("GET /api/me", () => {
         usdcMint: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
       },
       balances: { sol: "1.5", usdc: "2000.000000", usdcBaseUnits: "2000000000" },
+    });
+  });
+
+  it("creates the app user on first call and stores the Privy wallet/email copy", async () => {
+    const auth = { authorization: `Bearer ${await token()}` };
+    expect((await getMe(auth)).status).toBe(200);
+    expect(users).toEqual([
+      {
+        id: expect.any(String),
+        privy_user_id: "did:privy:alice",
+        wallet_address: WALLET,
+        email: "alice@example.com",
+      },
+    ]);
+    expect(nhostOps).toEqual(["FindAppUser", "InsertAppUser", "UpdateAppUserIdentity"]);
+
+    // Second login: same row, no insert, no redundant update.
+    nhostOps = [];
+    expect((await getMe(auth)).status).toBe(200);
+    expect(users).toHaveLength(1);
+    expect(nhostOps).toEqual(["FindAppUser"]);
+  });
+
+  it("maps different Privy users to different app users", async () => {
+    await getMe({ authorization: `Bearer ${await token("did:privy:alice")}` });
+    privyUserBody = { id: "did:privy:bob", linked_accounts: [] };
+    await getMe({ authorization: `Bearer ${await token("did:privy:bob")}` });
+    expect(users.map((u) => u.privy_user_id)).toEqual(["did:privy:alice", "did:privy:bob"]);
+    expect(users[0]?.id).not.toBe(users[1]?.id);
+  });
+
+  it("503 without leaking details when Nhost is unavailable", async () => {
+    nhostDown = true;
+    const res = await getMe({ authorization: `Bearer ${await token()}` });
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({
+      error: {
+        code: "account_unavailable",
+        message: "Could not load your account. Try again shortly.",
+      },
     });
   });
 

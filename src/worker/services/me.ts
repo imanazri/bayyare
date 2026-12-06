@@ -4,16 +4,24 @@ import { USDC_DECIMALS } from "@shared/domain";
 import { Decimal } from "@shared/money/decimal";
 import { usdcBaseUnitsToDecimalString } from "@shared/money/usdc";
 import type { MeResponse } from "@shared/schemas/me";
-import { getPrivyUser, PrivyApiError, type PrivyCredentials } from "../adapters/privy/users";
+import { createNhostClient, type NhostClient, nhostConfigFromEnv } from "../adapters/nhost/client";
+import {
+  getPrivyUser,
+  PrivyApiError,
+  type PrivyCredentials,
+  type PrivyUserSummary,
+} from "../adapters/privy/users";
 import { createRpc, getWalletBalances, type SolanaRpc } from "../adapters/solana/rpc";
-import type { PrivySession } from "../env";
+import type { AuthedUser } from "../env";
 import { AppError } from "../middleware/errors";
+import { syncAppUserIdentity } from "./users";
 
 export type MeDeps = {
   privy: PrivyCredentials;
   rpc: SolanaRpc;
   network: string;
   usdcMint: string;
+  db: NhostClient;
   /** Test hook. */
   getUser?: typeof getPrivyUser;
 };
@@ -27,15 +35,24 @@ export function meDepsFromEnv(env: Env): MeDeps {
     rpc: createRpc(env.SOLANA_RPC_URL),
     network: env.SOLANA_NETWORK,
     usdcMint: env.USDC_MINT,
+    db: createNhostClient(nhostConfigFromEnv(env)),
   };
 }
 
 const LAMPORTS_PER_SOL = new Decimal(1_000_000_000);
 
-export async function getMe(deps: MeDeps, session: PrivySession): Promise<MeResponse> {
-  let user: Awaited<ReturnType<typeof getPrivyUser>>;
+export async function getMe(deps: MeDeps, user: AuthedUser): Promise<MeResponse> {
+  const privyUser = await loadPrivyUser(deps, user.privyUserId);
+  await syncAppUserIdentity(deps.db, user, {
+    walletAddress: privyUser.solanaWalletAddress,
+    email: privyUser.email,
+  });
+  return withBalances(deps, privyUser);
+}
+
+async function loadPrivyUser(deps: MeDeps, privyUserId: string) {
   try {
-    user = await (deps.getUser ?? getPrivyUser)(session.privyUserId, deps.privy);
+    return await (deps.getUser ?? getPrivyUser)(privyUserId, deps.privy);
   } catch (err) {
     console.warn("Privy user lookup failed:", (err as Error).message);
     if (err instanceof PrivyApiError && err.status === 404) {
@@ -47,7 +64,9 @@ export async function getMe(deps: MeDeps, session: PrivySession): Promise<MeResp
       "Could not load your account. Try again shortly.",
     );
   }
+}
 
+async function withBalances(deps: MeDeps, user: PrivyUserSummary): Promise<MeResponse> {
   if (!user.solanaWalletAddress) {
     return { privyUserId: user.privyUserId, email: user.email, wallet: null };
   }

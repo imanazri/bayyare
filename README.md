@@ -48,7 +48,7 @@ Until real secrets are in `.dev.vars`, wrangler prints a "missing required secre
   Never give a secret a `VITE_` prefix.
 
 ## Database (Nhost)
-Not provisioned yet (Phase 0). Workflow: `nhost init` → `nhost up` (local) → write migrations and metadata → `nhost link` → deploy to hosted. See `.claude/skills/nhost-schema-change/SKILL.md`.
+Hosted project (ap-southeast-1), linked with `nhost link`. Business tables live in the `app` schema; migrations are in `nhost/migrations/default/`, and `nhost/metadata/` mirrors the hosted Hasura metadata (`bun run nhost:metadata`). No Docker is needed: migrations are applied through the Hasura API with the admin secret. See `.claude/skills/nhost-schema-change/SKILL.md`.
 
 ## Project layout
 ```

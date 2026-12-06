@@ -13,7 +13,8 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "nhost:metadata": "bun --env-file=.dev.vars scripts/nhost-export-metadata.ts"
   },
   "dependencies": {
     "@hono/zod-validator": "^0.9.1",

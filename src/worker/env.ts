@@ -12,13 +12,16 @@ export type AuthedUser = {
   userId: string;
   /** Verified Privy DID (token `sub`). */
   privyUserId: string;
+  /** Stored copy of the Privy embedded wallet (synced from Privy's API by /api/me). */
+  walletAddress: string | null;
+  email: string | null;
 };
 
 export type AppEnv = {
   Bindings: Env;
   Variables: {
     session: PrivySession;
-    /** Set by requireAuth (requireSession + app_users mapping) once Nhost is wired up. */
+    /** Set by requireAuth (requireSession + app_users mapping). */
     user: AuthedUser;
   };
 };

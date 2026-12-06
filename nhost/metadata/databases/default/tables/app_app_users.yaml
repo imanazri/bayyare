@@ -1,0 +1,8 @@
+table:
+  name: app_users
+  schema: app
+configuration:
+  column_config: {}
+  custom_column_names: {}
+  custom_name: app_users
+  custom_root_fields: {}

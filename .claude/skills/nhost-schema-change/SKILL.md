@@ -5,12 +5,17 @@ description: Workflow for changing the Nhost Postgres schema and Hasura metadata
 
 # Nhost schema change
 
-Read PLAN §8 and §11 first, and check docs.nhost.io for current CLI commands. The CLI isn't installed yet: `brew install nhost/tap/nhost`, or see the docs.
+Read PLAN §8 and §11 first, and check docs.nhost.io for current CLI commands.
 
-## One-time setup (Phase 0)
-1. `nhost login`, then `nhost init` at the repo root. This creates `nhost/` with `nhost.toml`, `migrations/default/` and `metadata/`. Commit all of it.
-2. `nhost up` starts local Postgres, Hasura and the console. Point `.dev.vars` → `NHOST_GRAPHQL_URL` and `NHOST_ADMIN_SECRET` at the local stack.
-3. `nhost link` connects the hosted project. Record the region and plan in `docs/decisions.md`.
+## Current setup (done in Phase 0)
+- `nhost/` is initialised and linked to the hosted project (ap-southeast-1). `.nhost/` and `.secrets` are gitignored.
+- **No Docker on the dev machine**, so `nhost up`, `nhost init --remote` (migration/metadata dump) and local Hasura don't work. Instead:
+  1. Write `nhost/migrations/default/<epoch-ms>_<name>/up.sql` + `down.sql`. Make `up.sql` **idempotent** (`if not exists`, `create or replace`, `drop trigger if exists`) because it's applied by hand now and may be re-applied by a Git-integration deploy later.
+  2. Apply it to hosted with the Hasura API: `POST https://<sub>.hasura.<region>.nhost.run/v2/query` `{type:"run_sql", args:{source:"default", sql}}`, header `x-hasura-admin-secret`.
+  3. Track tables via `/v1/metadata` `pg_track_table` with `configuration.custom_name` (e.g. `app_users`, otherwise Hasura names it `app_app_users`). Then `get_inconsistent_metadata`.
+  4. Run `bun run nhost:metadata` to mirror the hosted metadata into `nhost/metadata/` and commit it.
+  5. Verify: admin can query, anonymous and `x-hasura-role: user` get `field ... not found`.
+- Load secrets with `set -a; source .dev.vars; set +a`, and never echo them.
 
 ## Rules
 - Put business tables in a dedicated schema (e.g. `app`), or at least use clearly named tables in `public`. **Never modify** Nhost's `auth.*` or `storage.*` schemas, and never reference `auth.users`. `user_id` → `app.app_users.id`.

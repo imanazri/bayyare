@@ -1,0 +1,8 @@
+table:
+  name: contacts
+  schema: app
+configuration:
+  column_config: {}
+  custom_column_names: {}
+  custom_name: contacts
+  custom_root_fields: {}

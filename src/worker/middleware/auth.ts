@@ -42,6 +42,7 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
       walletAddress: user.walletAddress,
       email: user.email,
     });
+    c.set("db", db);
     await next();
   });
 });

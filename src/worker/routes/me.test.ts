@@ -30,7 +30,12 @@ async function fakeHasura(req: Request): Promise<Response> {
     query: string;
     variables: Record<string, string | null>;
   };
-  const full = (r: Row) => ({ ...r, business_name: null, reporting_currency: "usd" });
+  const full = (r: Row) => ({
+    ...r,
+    business_name: null,
+    billing_details: {},
+    reporting_currency: "usd",
+  });
   const op = /^(query|mutation) (\w+)/.exec(query)?.[2] ?? "?";
   nhostOps.push(op);
   if (op === "FindAppUser") {

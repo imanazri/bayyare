@@ -84,6 +84,14 @@ export async function listFiatCurrencies(deps: MarketDeps): Promise<CurrenciesRe
 const priceMemo = new Map<string, { value: PricesResponse; expiresAt: number }>();
 
 /** Test hook — clears the per-isolate price memo. */
+/** Throws 400 unless `code` is a fiat currency CoinGecko currently supports (lowercase). */
+export async function assertSupportedFiat(deps: MarketDeps, code: string): Promise<void> {
+  const { currencies } = await listFiatCurrencies(deps);
+  if (!currencies.some((c) => c.code === code)) {
+    throw new AppError(400, "unsupported_currency", `Unsupported currency: ${code.toUpperCase()}`);
+  }
+}
+
 export function resetPriceMemo() {
   priceMemo.clear();
 }

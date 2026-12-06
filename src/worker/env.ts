@@ -1,5 +1,6 @@
 // Hono context types. `Env` (bindings + vars + secrets) is generated into
 // worker-configuration.d.ts by `bun run cf-typegen` — rerun it after editing wrangler.jsonc.
+import type { NhostClient } from "./adapters/nhost/client";
 
 /** Set by requireSession: a verified Privy login. Not yet mapped to an app user. */
 export type PrivySession = {
@@ -23,5 +24,7 @@ export type AppEnv = {
     session: PrivySession;
     /** Set by requireAuth (requireSession + app_users mapping). */
     user: AuthedUser;
+    /** Server-only Hasura client, set by requireAuth. */
+    db: NhostClient;
   };
 };

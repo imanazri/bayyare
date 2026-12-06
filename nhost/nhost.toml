@@ -20,7 +20,7 @@ enableRemoteSchemaPermissions = false
 enabledAPIs = ['metadata', 'graphql', 'pgdump', 'config']
 inferFunctionPermissions = true
 liveQueriesMultiplexedRefetchInterval = 1000
-stringifyNumericTypes = false
+stringifyNumericTypes = true
 
 [hasura.logs]
 level = 'warn'

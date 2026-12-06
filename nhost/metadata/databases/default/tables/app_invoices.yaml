@@ -1,0 +1,23 @@
+table:
+  name: invoices
+  schema: app
+configuration:
+  column_config: {}
+  custom_column_names: {}
+  custom_name: invoices
+  custom_root_fields: {}
+object_relationships:
+  - name: contact
+    using:
+      foreign_key_constraint_on: contact_id
+  - name: owner
+    using:
+      foreign_key_constraint_on: user_id
+array_relationships:
+  - name: items
+    using:
+      foreign_key_constraint_on:
+        column: invoice_id
+        table:
+          name: invoice_items
+          schema: app

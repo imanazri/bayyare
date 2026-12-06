@@ -8,6 +8,7 @@ const row = {
   wallet_address: null,
   email: null,
   business_name: null,
+  billing_details: {},
   reporting_currency: "usd",
 };
 const user = {
@@ -16,6 +17,7 @@ const user = {
   walletAddress: null,
   email: null,
   businessName: null,
+  billingDetails: {},
   reportingCurrency: "usd",
 };
 

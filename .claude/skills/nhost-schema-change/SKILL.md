@@ -16,6 +16,8 @@ Read PLAN §8 and §11 first, and check docs.nhost.io for current CLI commands.
   4. Run `bun run nhost:metadata` to mirror the hosted metadata into `nhost/metadata/` and commit it.
   5. Verify: admin can query, anonymous and `x-hasura-role: user` get `field ... not found`.
 - Load secrets with `set -a; source .dev.vars; set +a`, and never echo them.
+- Hasura `stringifyNumericTypes = true` (in `nhost/nhost.toml`) keeps `numeric` as strings. Changing it means `nhost config apply --subdomain <sub> --yes`, which restarts Hasura.
+- Invariants that must hold even under races belong in the DB (constraints/triggers). Example: the triggers in `1765008200000_lock_issued_invoice_items` that freeze issued invoices.
 
 ## Rules
 - Put business tables in a dedicated schema (e.g. `app`), or at least use clearly named tables in `public`. **Never modify** Nhost's `auth.*` or `storage.*` schemas, and never reference `auth.users`. `user_id` → `app.app_users.id`.

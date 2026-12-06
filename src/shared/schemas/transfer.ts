@@ -1,10 +1,5 @@
 import { z } from "zod";
-
-/** Solana base58 address (32–44 chars). Full validation happens server-side with @solana/kit. */
-const solanaAddress = z
-  .string()
-  .trim()
-  .regex(/^[1-9A-HJ-NP-Za-km-z]{32,44}$/, "Enter a valid Solana address");
+import { solanaAddress } from "./common";
 
 export const prepareTransferInput = z.object({
   recipient: solanaAddress,

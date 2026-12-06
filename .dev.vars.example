@@ -1,0 +1,10 @@
+# Worker secrets for local dev. Copy to .dev.vars (gitignored).
+# In production set each with: bunx wrangler secret put <NAME>
+NHOST_GRAPHQL_URL=https://<subdomain>.hasura.<region>.nhost.run/v1/graphql
+NHOST_ADMIN_SECRET=
+# Empty = keyless mode (dev only, heavily throttled). Demo or Pro key: set COINGECKO_API_TIER in wrangler.jsonc.
+COINGECKO_API_KEY=
+PRIVY_APP_ID=
+PRIVY_APP_SECRET=
+SOLANA_RPC_URL=https://api.devnet.solana.com
+CRON_SECRET=

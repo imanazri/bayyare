@@ -1,0 +1,49 @@
+# Decisions log
+
+Deviations from and clarifications of `docs/PLAN.md`. **Where they conflict, this file wins.**
+Append new entries at the bottom. Format: date, decision, why, consequences.
+
+---
+
+## 2026-12-05 — Deploy on Cloudflare Workers, not Vercel
+- **Why:** team preference / existing Cloudflare account.
+- **Consequences:** Code runs in workerd, not Node. Use fetch-based clients only. Reconciliation runs from a Workers **Cron Trigger** (`scheduled()` in `src/worker/index.ts`), not Vercel cron. Secrets are set with `wrangler secret put`. Env names in PLAN §8 stay the same.
+
+## 2026-12-05 — Vite + React SPA + Hono API in one Worker, instead of Next.js
+- **Why:** PLAN §8 says Next.js is a default, not a hard requirement. The app needs a server for secrets, Privy token checks, quotes, verification and cron, but it doesn't need SSR. Running one Worker with static assets plus Hono is the lightest Workers-native setup: one deploy, no adapter layer.
+- **Consequences:** `@cloudflare/vite-plugin` builds both halves. `wrangler.jsonc` → `assets.run_worker_first: ["/api/*"]` and `not_found_handling: "single-page-application"`. Client routing uses `react-router` in declarative mode. API routes follow PLAN §12 under `/api`. Public invoice links have no SSR previews (acceptable for MVP).
+
+## 2026-12-05 — bun as package manager and script runner
+- **Consequences:** use `bun install`, `bun add` and `bun run <script>`. Tests use **vitest** through `bun run test`, not `bun test`, because they must run inside workerd via `@cloudflare/vitest-plugin`.
+
+## 2026-12-05 — `@solana/kit`, not `@solana/web3.js` v1 / `@solana/pay`
+- **Why:** Privy's Solana peer deps are kit-based (`@solana/kit`, `@solana-program/token|system|memo`). web3.js v1 is legacy and heavy in Workers.
+- **Consequences:** Solana Pay *conventions* are kept: a unique reference pubkey is added as a read-only, non-signer account on the transfer instruction and found with `getSignaturesForAddress(reference)`. The `@solana/pay` package isn't used.
+
+## 2026-12-05 — Verify Privy tokens with `jose`, not `@privy-io/server-auth`
+- **Why:** the server SDK targets Node. `jose` runs natively in Workers.
+- **Consequences:** `src/worker/adapters/privy/verify-token.ts` checks ES256 tokens against Privy's JWKS, with the issuer and audience checked. Re-confirm the exact JWKS URL, issuer and claims against docs.privy.io in Phase 0.
+
+## 2026-12-05 — Secrets declared in `wrangler.jsonc` → `secrets.required`
+- **Consequences:** `bun run cf-typegen` types them on `Env` without a `.dev.vars` file. Local dev warns when one is missing. Tests inject inert placeholders in `vitest.config.ts`.
+
+## 2026-12-06 — CoinGecko integration (Phase 0 spike A)
+- **Fiat list = `/simple/supported_vs_currencies` ∩ ISO 4217 active fiat** (`src/shared/currencies/iso4217.ts`, 155 codes, ISO minor units). It currently yields 45 currencies. Dropped: crypto, `xau`/`xag`, `xdr`, `bits`/`sats`, and the withdrawn `vef`. ISO minor units are used, not CLDR display digits (e.g. IDR/HUF = 2).
+- **Open question:** the CoinGecko docs list about 34 more fiat currencies (KHR, COP, KES, BGN, and others) that `/simple/price` accepts but the list endpoint doesn't return. They're excluded for now, per PLAN §4 ("currencies returned by CoinGecko"). Adding them would be a static extra allowlist.
+- **Caching:** the fiat list is stored in the KV binding `CACHE` (fresh for 1 h, kept as last-known-good after API failures). If KV is empty and the API is down, a bundled snapshot is used (`snapshot.ts`). Prices use a per-isolate 30 s memo that matches CoinGecko's `max-age=30`. No Cache API, because it's a no-op on `*.workers.dev`.
+- **Prices** are requested with `precision=full` + `include_last_updated_at=true` and converted to decimal strings using the shortest round-trip form. Missing, nonpositive and timestamp-less prices are rejected (502). An upstream failure returns 503 and is never substituted. Stale prices are flagged (`stale`), and quotes must refuse them.
+- **User-Agent required:** CoinGecko returns 403 for requests without a descriptive User-Agent, and Workers `fetch` sends none, so the adapter sets a generic one.
+- **The team key is a Pro key**, so `COINGECKO_API_TIER=pro` (pro-api.coingecko.com + `x-cg-pro-api-key`). Sending a Pro key to the Demo root returns **400** "change your root URL to pro-api". If you see that error, the tier setting is wrong. Verified live on 2026-12-06 through `/api/currencies` and `/api/prices`.
+- **No key = keyless mode** (dev only). It's throttled hard per IP and returns 429 after a few rapid calls.
+
+## 2026-12-06 — Devnet RPC + USDC mint verified (Phase 0, read-only)
+- `SOLANA_RPC_URL` genesis hash = `EtWTRABZaYq6iMfeYKouRu166VU2xqa1wcaWoxPkrZBG` (Devnet).
+- `USDC_MINT` `4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU`: initialized mint, **6 decimals**, owned by the classic Token Program (`TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA`), mint authority `GrNg1XM2ctzeE2mXxXCfhcTUbejM8Z4z4wNVTy2FjMEz`. Still to do: confirm that the test USDC from Circle's faucet arrives as this mint.
+- The public Devnet RPC is fine for one-off reads. Use a dedicated provider (Helius) for the app and the reconciliation cron.
+- **Helius Devnet RPC verified** (`devnet.helius-rpc.com`): `getHealth` ok, Devnet genesis hash, `getAccountInfo` (jsonParsed) and `getSignaturesForAddress` at `finalized` both work, ~0.7 s per call from this machine.
+
+## 2026-12-06 — Privy configuration verified (Phase 0)
+- The app uses Google login, plus Solana embedded wallets created on login (`users-without-wallets`). Ethereum wallets are off. Wallet mode is `user-controlled-server-wallets-only` (TEE execution, wallets owned by the user when the client SDK creates them).
+- **`PRIVY_APP_SECRET` is a read-only secret.** The server only verifies tokens (public JWKS, no secret needed) and looks users up (`GET`). It never creates wallets or signs. Privy rejects writes with 403 "requires a full access app secret". If a future feature needs writes (e.g. on-ramp), create a separate, scoped full-access secret.
+- JWKS at `https://auth.privy.io/api/v1/apps/<APP_ID>/jwks.json` serves ES256 / P-256 keys, which matches the `jose` plan.
+- Allowed origins are left empty for local dev (no restriction). Set exact origins before deploying (Privy blocks generic `*.workers.dev` patterns).

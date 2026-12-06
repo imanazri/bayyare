@@ -1,0 +1,45 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "gecko-payments",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    // SPA: unknown paths fall back to index.html; /api/* always hits the Worker.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true },
+  // General-purpose cache (e.g. last-known-good CoinGecko fiat list). No id: wrangler
+  // auto-provisions the namespace on first deploy; local dev uses a simulated store.
+  "kv_namespaces": [{ "binding": "CACHE" }],
+  "triggers": {
+    // Payment reconciliation (src/worker/jobs/reconcile.ts). Every minute.
+    "crons": ["* * * * *"]
+  },
+  // Secret NAMES only (values: .dev.vars locally, `wrangler secret put` in prod). Drives Env typegen.
+  "secrets": {
+    "required": [
+      "NHOST_GRAPHQL_URL",
+      "NHOST_ADMIN_SECRET",
+      "COINGECKO_API_KEY",
+      "PRIVY_APP_ID",
+      "PRIVY_APP_SECRET",
+      "SOLANA_RPC_URL",
+      "CRON_SECRET"
+    ]
+  },
+  // Non-secret config. Secrets go in .dev.vars locally and `wrangler secret put` in prod.
+  "vars": {
+    "SOLANA_NETWORK": "devnet",
+    // Circle Devnet USDC. Re-confirm in Phase 0 before relying on it.
+    "USDC_MINT": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+    "USDC_DECIMALS": "6",
+    "QUOTE_TTL_SECONDS": "60",
+    "PRICE_MAX_AGE_SECONDS": "300",
+    "USDC_DEPEG_MIN": "0.99",
+    "USDC_DEPEG_MAX": "1.01",
+    // "demo" -> api.coingecko.com + x-cg-demo-api-key; "pro" -> pro-api.coingecko.com + x-cg-pro-api-key
+    "COINGECKO_API_TIER": "pro"
+  }
+}

@@ -16,6 +16,7 @@ import type { z } from "zod";
 import type { NhostClient } from "../adapters/nhost/client";
 import {
   countProducts,
+  deleteProduct as deleteProductRow,
   getProduct,
   getProductImages,
   insertProduct,
@@ -196,6 +197,19 @@ export async function updateProduct(
   const row = await withDb(() => updateProductRow(deps.db, user.userId, id, set), skuTaken);
   if (!row) throw new AppError(404, "not_found", "Product not found");
   return toProductDto(row);
+}
+
+/**
+ * Permanently deletes a product. Past and open sales keep their own copy of the line (name, SKU,
+ * price), so history and totals don't change; an open sale's line just stops taking stock.
+ */
+export async function deleteProduct(
+  deps: ProductDeps,
+  user: AuthedUser,
+  id: string,
+): Promise<void> {
+  const deleted = await withDb(() => deleteProductRow(deps.db, user.userId, id));
+  if (!deleted) throw new AppError(404, "not_found", "Product not found");
 }
 
 /** Sets the product's photo (already validated by the route schema; checked again here). */

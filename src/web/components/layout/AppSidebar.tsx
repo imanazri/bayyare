@@ -33,6 +33,7 @@ import {
 } from "@web/components/ui/shadcn/sidebar";
 import { UserAvatar } from "@web/components/ui/UserAvatar";
 import { useMe } from "@web/features/home/useMe";
+import { useAvatarSeed } from "@web/features/profile/useAvatarSeed";
 import { useProfile } from "@web/features/profile/useProfile";
 import { cn } from "@web/lib/utils";
 import { type ComponentType, useRef } from "react";
@@ -173,6 +174,7 @@ export function AppSidebar() {
 function AccountMenu({ drawer, onNavigate }: { drawer: boolean; onNavigate: () => void }) {
   const { logout } = usePrivy();
   const profile = useProfile();
+  const avatarSeed = useAvatarSeed();
   const me = useMe();
   const name = profile.data?.businessName ?? null;
   const email = me.data?.email ?? "Signed in";
@@ -188,10 +190,7 @@ function AccountMenu({ drawer, onNavigate }: { drawer: boolean; onNavigate: () =
           drawer && "text-left",
         )}
       >
-        <UserAvatar
-          seed={me.data?.privyUserId ?? null}
-          className={drawer ? "size-10 shrink-0" : "size-7"}
-        />
+        <UserAvatar seed={avatarSeed} className={drawer ? "size-10 shrink-0" : "size-7"} />
         {!drawer && <span className="max-w-full truncate">Profile</span>}
         {drawer && (
           <span className="flex min-w-0 flex-1 flex-col leading-tight">
@@ -214,7 +213,7 @@ function AccountMenu({ drawer, onNavigate }: { drawer: boolean; onNavigate: () =
         }}
       >
         <DropdownMenuLabel className="flex items-center gap-2.5 px-2.5 pt-2 pb-2.5 font-normal text-ink text-sm">
-          <UserAvatar seed={me.data?.privyUserId ?? null} className="size-9" />
+          <UserAvatar seed={avatarSeed} className="size-9" />
           <div className="min-w-0">
             <p className="truncate font-semibold text-sm">{name ?? "No name yet"}</p>
             <p className="truncate text-neutral-500 text-xs">{email}</p>

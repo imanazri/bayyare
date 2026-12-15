@@ -18,6 +18,7 @@ import {
   checkout,
   getSaleDto,
   listSales,
+  nextSaleNumber,
   recordSale,
   type SaleDeps,
   switchAsset,
@@ -55,6 +56,10 @@ export const sales = new Hono<AppEnv>()
   .post("/", validate("json", recordSaleInput), async (c) =>
     c.json(await recordSale(deps(c), c.var.user, c.req.valid("json")), 201),
   )
+  .get("/next-number", async (c) => {
+    c.header("cache-control", "no-store");
+    return c.json(await nextSaleNumber(deps(c), c.var.user));
+  })
   .post("/checkout", validate("json", checkoutInput), async (c) =>
     c.json(await checkout(deps(c), c.var.user, c.req.valid("json")), 201),
   )

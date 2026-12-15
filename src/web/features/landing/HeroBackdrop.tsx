@@ -6,6 +6,12 @@
 // up a touch about the stage row so the blurred edges never fade to the section colour. Static:
 // nothing in it moves.
 //
+// Width: the tablet still is the mockup's 448-column frame plus 160 columns of extra room each side.
+// The middle 448 columns fill the viewport up to 1280 px (no less than 1024 px, cropping the sides
+// below that). Past 1280 the image stops growing and the extra columns fill the width instead, so
+// wider screens see more of the room at the same scale while the till keeps growing: the view
+// zooms out. Only past ~2190 px (1280 × 768 / 448) does it scale up again to cover.
+//
 // The translate (and the scale origin) is the row where the stage starts in each still, as a share
 // of its height: tablet (90 + 0.5395 × 301) / 415 = 60.8%, phone (60 + 0.4739 × 506) / 586 =
 // 51.2%. Re-measure if the render script's frames change.
@@ -26,11 +32,11 @@ export function HeroBackdrop() {
         <img
           src="/landing/backdrop/tablet.webp"
           alt=""
-          width={448}
+          width={768}
           height={415}
           decoding="async"
           draggable={false}
-          className="pointer-events-none absolute top-0 left-1/2 z-0 h-auto w-[max(100%,1024px)] max-w-none -translate-x-1/2 -translate-y-[60.8%] origin-[50%_60.8%] scale-[1.04] select-none blur-[2px] [image-rendering:pixelated] max-sm:w-[max(100%,390px)] max-sm:-translate-y-[51.2%] max-sm:origin-[50%_51.2%]"
+          className="pointer-events-none absolute top-0 left-1/2 z-0 h-auto w-[max(100%,calc(768/448*clamp(1024px,100%,1280px)))] max-w-none -translate-x-1/2 -translate-y-[60.8%] origin-[50%_60.8%] scale-[1.04] select-none blur-[2px] [image-rendering:pixelated] max-sm:w-[max(100%,390px)] max-sm:-translate-y-[51.2%] max-sm:origin-[50%_51.2%]"
         />
       </picture>
       <div

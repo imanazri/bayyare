@@ -13,7 +13,9 @@ type Device = "tablet" | "phone";
 
 /**
  * Per device: the frame of the original mockup (w × h0, the hero at 1280 × 860 or 390 × 844), the
- * rows added above and below it so the still covers taller layouts, and the camera.
+ * rows added above and below it so the still covers taller layouts, the columns added each side
+ * (`side`: more of the room for screens wider than 1280, which HeroBackdrop shows at the same scale
+ * instead of zooming in), and the camera.
  */
 const FRAMES = {
   tablet: {
@@ -21,6 +23,7 @@ const FRAMES = {
     h0: 301,
     top: 90,
     bottom: 24,
+    side: 160,
     fov: 50,
     pos: [0.4, 1.55, 5.2],
     yaw: -4,
@@ -31,6 +34,7 @@ const FRAMES = {
     h0: 506,
     top: 60,
     bottom: 20,
+    side: 0,
     fov: 62,
     pos: [0.3, 1.55, 9.5],
     yaw: -2,
@@ -41,7 +45,7 @@ const FRAMES = {
 const params = new URLSearchParams(location.search);
 const DEVICE: Device = params.get("device") === "phone" ? "phone" : "tablet";
 const F = FRAMES[DEVICE];
-const IW = F.w;
+const IW = F.w + 2 * F.side;
 const IH = F.top + F.h0 + F.bottom;
 
 // ---------- helpers ----------
@@ -560,13 +564,50 @@ function popUp() {
     style: "bun",
   });
 
-  const cam = new THREE.PerspectiveCamera(F.fov, IW / F.h0, 0.1, 120);
+  // Out past the mockup's frame, only seen on wide screens: one more person each side of the room
+  // and one browsing the left rack.
+  add({ x: -7.5, z: -2.7, ry: 0.5, h: 1.7, top: "#9c6a60", bottom: "#3a3734", hair: "#2a1d14" });
+  add({
+    x: -8.0,
+    z: -4.6,
+    ry: -Math.PI / 2,
+    h: 1.66,
+    top: "#e4dccb",
+    bottom: "#6a7896",
+    hair: "#c9a56a",
+    style: "pony",
+    arms: "sleeve",
+  });
+  add({
+    x: 7.4,
+    z: -2.8,
+    ry: -0.3,
+    h: 1.76,
+    top: "#eeeae2",
+    bottom: "#2f3440",
+    hair: "#1e1610",
+    arms: "back",
+  });
+  add({
+    x: 8.4,
+    z: -4.2,
+    ry: -2.5,
+    h: 1.68,
+    top: "#8a876a",
+    bottom: "#d8cfbd",
+    skin: "#c48d63",
+    hair: "#3a2a1c",
+    style: "bun",
+    arms: "drink",
+  });
+
+  const cam = new THREE.PerspectiveCamera(F.fov, F.w / F.h0, 0.1, 120);
   cam.rotation.order = "YXZ";
   cam.position.set(...F.pos);
   cam.rotation.y = THREE.MathUtils.degToRad(F.yaw);
   cam.rotation.x = THREE.MathUtils.degToRad(F.pitch);
-  // Keep the mockup's framing and extend the frame up and down by F.top / F.bottom rows.
-  cam.setViewOffset(IW, F.h0, 0, -F.top, IW, IH);
+  // Keep the mockup's framing and extend the frame by F.top / F.bottom rows and F.side columns.
+  cam.setViewOffset(F.w, F.h0, -F.side, -F.top, IW, IH);
   cam.updateProjectionMatrix();
   cam.updateMatrixWorld(true);
   return { scene, cam, heads };
@@ -648,13 +689,17 @@ function bake(): HTMLCanvasElement {
   w.globalAlpha = 1;
   w.fillRect(0, 0, IW, IH);
   w.globalCompositeOperation = "source-over";
-  const VR = Math.max(IW, IH);
+  // The vignette is sized to the mockup's frame and stretched across the extra side columns.
+  const VR = Math.max(F.w, IH);
   const cy = F.top + F.h0 * 0.45;
-  const vg = w.createRadialGradient(IW / 2, cy, VR * 0.25, IW / 2, cy, VR * 0.75);
+  const vg = w.createRadialGradient(F.w / 2, cy, VR * 0.25, F.w / 2, cy, VR * 0.75);
   vg.addColorStop(0, "rgba(40,22,8,0)");
   vg.addColorStop(1, "rgba(40,22,8,.42)");
+  w.save();
+  w.setTransform(IW / F.w, 0, 0, 1, 0, 0);
   w.fillStyle = vg;
-  w.fillRect(0, 0, IW, IH);
+  w.fillRect(0, 0, F.w, IH);
+  w.restore();
 
   // Mute (42% saturation, a little less contrast), grain, 15-bit colour with a 4×4 ordered dither.
   const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];

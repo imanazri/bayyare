@@ -26,7 +26,7 @@ export function LandingFooter() {
       </div>
       <div className="mx-auto mt-24 flex max-w-6xl flex-col gap-6 border-white/15 border-t pt-6 text-sm sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
-          <Logo className="text-white" />
+          <Logo size="sm" className="text-white" />
           <span className="text-white/65 text-xs">
             Made by{" "}
             <a
@@ -40,7 +40,19 @@ export function LandingFooter() {
           </span>
         </div>
         <div className="flex flex-col gap-2 text-xs sm:items-end">
-          <CoinGeckoCredit tone="light" />
+          <span className="flex items-center gap-1.5 text-white/65">
+            <CoinGeckoCredit tone="light" />
+            &amp;
+            <a
+              href="https://solana.com"
+              target="_blank"
+              rel="noreferrer"
+              className="relative inline-flex items-center gap-1 whitespace-nowrap font-medium text-white transition-colors before:absolute before:-inset-y-3 before:inset-x-0 before:content-[''] hover:text-white/80 focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-2"
+            >
+              <img src="/tokens/solana.svg" alt="" width={16} height={16} className="size-4" />
+              Solana<span className="sr-only"> (opens in a new tab)</span>
+            </a>
+          </span>
           <span className="text-white/50">© 2026 Bayyare</span>
         </div>
       </div>

@@ -12,6 +12,7 @@ import type {
   CartLine,
   checkoutInput,
   listSalesQuery,
+  NextSaleNumberResponse,
   PaymentDto,
   PaymentRequestDto,
   recordSaleInput,
@@ -25,6 +26,7 @@ import type { NhostClient } from "../adapters/nhost/client";
 import { getProductsByIds } from "../adapters/nhost/products";
 import {
   getSale,
+  lastSaleSeq,
   listSales as listSaleRows,
   openSale,
   type PaymentRecord,
@@ -515,6 +517,18 @@ export function dayRange(from: string, to: string): { fromIso: string; toIso: st
   const end = new Date(`${to}T00:00:00.000Z`);
   end.setUTCDate(end.getUTCDate() + 1);
   return { fromIso: `${from}T00:00:00.000Z`, toIso: end.toISOString() };
+}
+
+/**
+ * The number the merchant's next sale will most likely get, for the till to show above the cart.
+ * Indicative: the sale functions assign the real one, so a sale from another till can take it.
+ */
+export async function nextSaleNumber(
+  deps: SaleDeps,
+  user: AuthedUser,
+): Promise<NextSaleNumberResponse> {
+  const last = await withDb(() => lastSaleSeq(deps.db, user.userId));
+  return { number: saleNumber(last + 1) };
 }
 
 export async function listSales(

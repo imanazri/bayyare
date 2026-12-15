@@ -1,17 +1,38 @@
 import type { AnalyticsResponse } from "@shared/schemas/analytics";
 import type { ProductDto } from "@shared/schemas/product";
 import { ButtonLink } from "@web/components/ui/Button";
+import { Callout } from "@web/components/ui/Callout";
 import { Card, CardFooter } from "@web/components/ui/Card";
+import { useConfirm } from "@web/components/ui/ConfirmDialog";
 import { errorMessage } from "@web/components/ui/form-errors";
-import { NavProductsIcon, PlusIcon } from "@web/components/ui/icons";
+import {
+  BoxIcon,
+  EditIcon,
+  MoreIcon,
+  NavProductsIcon,
+  PlusIcon,
+  TrashIcon,
+} from "@web/components/ui/icons";
 import { Pagination } from "@web/components/ui/Pagination";
 import { SegmentedControl } from "@web/components/ui/SegmentedControl";
 import { EmptyState, ErrorState, LoadingState } from "@web/components/ui/States";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@web/components/ui/shadcn/dropdown-menu";
 import { TableHeader, TableNoMatches, toolButtonClass } from "@web/components/ui/TableCard";
 import { AnalyticsNotices, PeriodHeader } from "@web/features/commerce/AnalyticsCards";
 import { money } from "@web/features/commerce/format";
 import { RANGES, type Range, rangeDates } from "@web/features/commerce/periods";
-import { useAnalytics, useProducts } from "@web/features/commerce/queries";
+import {
+  useAnalytics,
+  useDeleteProduct,
+  useProducts,
+  useUpdateProductById,
+} from "@web/features/commerce/queries";
 import { useDebouncedValue } from "@web/lib/useDebouncedValue";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
@@ -92,6 +113,40 @@ function ProductList({
   const items = products.data?.items ?? [];
   const from = items.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
 
+  // Row menu actions: archive/restore and delete, each confirmed first (restore needs no confirm).
+  const archive = useUpdateProductById();
+  const remove = useDeleteProduct();
+  const { confirm, dialog } = useConfirm();
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  async function toggleArchive(p: ProductDto) {
+    setActionError(null);
+    if (!p.archived) {
+      const ok = await confirm({
+        title: `Archive ${p.name}?`,
+        body: "It's hidden from the till. You can restore it any time.",
+        confirmLabel: "Archive",
+      });
+      if (!ok) return;
+    }
+    archive.mutate(
+      { id: p.id, input: { archived: !p.archived } },
+      { onError: (err) => setActionError(errorMessage(err)) },
+    );
+  }
+
+  async function deleteProduct(p: ProductDto) {
+    setActionError(null);
+    const ok = await confirm({
+      title: `Delete ${p.name}?`,
+      body: "This can't be undone. Past sales keep their line. To hide it from the till instead, archive it.",
+      confirmLabel: "Delete",
+      tone: "danger",
+    });
+    if (!ok) return;
+    remove.mutate(p.id, { onError: (err) => setActionError(errorMessage(err)) });
+  }
+
   return (
     <Card as="section" aria-labelledby={TITLE_ID}>
       <TableHeader
@@ -127,6 +182,12 @@ function ProductList({
           placeholder: "Name or SKU",
         }}
       />
+
+      {actionError && (
+        <Callout tone="danger" compact role="alert" className="mx-card mb-3">
+          {actionError}
+        </Callout>
+      )}
 
       {products.isPending ? (
         <div className="border-neutral-200 border-t-[0.5px]">
@@ -170,14 +231,27 @@ function ProductList({
                   Sold
                   <span className="hidden font-normal sm:inline"> · {periodLabel}</span>
                 </th>
-                <th scope="col" className="py-2.5 pr-card pl-2 text-right font-medium sm:pl-3">
+                <th scope="col" className="px-2 py-2.5 text-right font-medium sm:px-3">
                   Stock
+                </th>
+                <th scope="col" className="w-0 py-2.5 pr-card pl-0">
+                  <span className="sr-only">Actions</span>
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y-[0.5px] divide-neutral-200">
               {items.map((p) => (
-                <ProductRow key={p.id} product={p} sold={sold ? (sold.get(p.id) ?? 0) : null} />
+                <ProductRow
+                  key={p.id}
+                  product={p}
+                  sold={sold ? (sold.get(p.id) ?? 0) : null}
+                  busy={
+                    (archive.isPending && archive.variables?.id === p.id) ||
+                    (remove.isPending && remove.variables === p.id)
+                  }
+                  onArchive={() => void toggleArchive(p)}
+                  onDelete={() => void deleteProduct(p)}
+                />
               ))}
             </tbody>
           </table>
@@ -198,18 +272,34 @@ function ProductList({
           />
         </CardFooter>
       )}
+      {dialog}
     </Card>
   );
 }
 
 /**
  * One table row. The name is the row's link and stretches over the whole row (its ::after), so
- * the row is one tap target with one tab stop.
+ * the row is one tap target; the ⋯ menu sits above that link as the row's second tab stop.
  */
-function ProductRow({ product: p, sold }: { product: ProductDto; sold: number | null }) {
+function ProductRow({
+  product: p,
+  sold,
+  busy,
+  onArchive,
+  onDelete,
+}: {
+  product: ProductDto;
+  sold: number | null;
+  /** An archive or delete of this row is in flight. */
+  busy: boolean;
+  onArchive: () => void;
+  onDelete: () => void;
+}) {
   const stock = stockLabel(p);
   return (
-    <tr className="relative hover:bg-neutral-50 has-focus-visible:bg-neutral-50">
+    <tr
+      className={`relative hover:bg-neutral-50 has-focus-visible:bg-neutral-50 ${busy ? "opacity-60" : ""}`}
+    >
       <td className="py-3 pr-2 pl-card sm:pr-3">
         <span className="flex min-w-0 items-center gap-3">
           <ProductPhoto
@@ -238,11 +328,59 @@ function ProductRow({ product: p, sold }: { product: ProductDto; sold: number | 
         {sold === null ? <span className="text-neutral-400">—</span> : sold.toLocaleString()}
       </td>
       <td
-        className={`whitespace-nowrap py-3 pr-card pl-2 text-right tabular-nums sm:pl-3 ${STOCK_TONE_CLASS[stock.tone]}`}
+        className={`whitespace-nowrap px-2 py-3 text-right tabular-nums sm:px-3 ${STOCK_TONE_CLASS[stock.tone]}`}
       >
         <StockCell product={p} />
       </td>
+      <td className="py-1 pr-card pl-0 text-right">
+        <RowMenu product={p} disabled={busy} onArchive={onArchive} onDelete={onDelete} />
+      </td>
     </tr>
+  );
+}
+
+/** The row's ⋯ menu: Edit, Archive (or Restore), Delete. */
+function RowMenu({
+  product: p,
+  disabled,
+  onArchive,
+  onDelete,
+}: {
+  product: ProductDto;
+  disabled: boolean;
+  onArchive: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    // Not modal: the confirm dialog opens as the menu closes, and two modal layers would fight
+    // over focus and the body's pointer lock.
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger
+        disabled={disabled}
+        // Above the row link's stretched ::after, so a tap here opens the menu, not the product.
+        className="relative z-10 -mr-2 inline-grid size-11 place-items-center rounded-control text-neutral-500 transition-colors hover:bg-neutral-100 hover:text-ink focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2 disabled:opacity-50 aria-expanded:bg-neutral-100 aria-expanded:text-ink"
+        aria-label={`Actions for ${p.name}`}
+      >
+        <MoreIcon size={20} />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" aria-label={`Actions for ${p.name}`}>
+        <DropdownMenuItem asChild>
+          <Link to={`/products/${p.id}`}>
+            <EditIcon size={18} />
+            Edit
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={onArchive}>
+          <BoxIcon size={18} />
+          {p.archived ? "Restore" : "Archive"}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+          <TrashIcon size={18} />
+          Delete
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

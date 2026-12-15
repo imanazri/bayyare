@@ -25,7 +25,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { SalesCharts } from "./SalesCharts";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = 10;
 const TITLE_ID = "sales-title";
 
 type ChannelFilter = SaleChannel | "all";

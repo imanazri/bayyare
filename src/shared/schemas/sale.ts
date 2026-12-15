@@ -229,6 +229,9 @@ export type SaleListResponse = {
   pageSize: number;
 };
 
+/** GET /api/sales/next-number — the number the next sale will most likely get ("S-0043"). */
+export type NextSaleNumberResponse = { number: string };
+
 /** POST /api/sales/:id/sync — the sale, plus whether a payment is visible but not final yet. */
 export type SaleSyncResponse = {
   sale: SaleDto;

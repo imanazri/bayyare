@@ -5,7 +5,13 @@ import type { SwapToken } from "@shared/swap-tokens";
 import { NavShopIcon } from "@web/components/ui/icons";
 import { PageHeader } from "@web/components/ui/PageHeader";
 import { money } from "@web/features/commerce/format";
-import { useCheckout, useProducts, useRecordSale, useSale } from "@web/features/commerce/queries";
+import {
+  useCheckout,
+  useNextSaleNumber,
+  useProducts,
+  useRecordSale,
+  useSale,
+} from "@web/features/commerce/queries";
 import { activeTax } from "@web/features/commerce/TaxRows";
 import { useMe } from "@web/features/home/useMe";
 import { useProfile } from "@web/features/profile/useProfile";
@@ -100,6 +106,7 @@ export function SellPage() {
   const recordSale = useRecordSale();
   const checkout = useCheckout();
   const pendingSale = useSale(qrSaleId ?? undefined);
+  const nextNumber = useNextSaleNumber();
 
   useEffect(() => writeStorage(CART_KEY, JSON.stringify(cart)), [cart]);
   useEffect(() => writeStorage(QR_KEY, qrSaleId), [qrSaleId]);
@@ -308,6 +315,9 @@ export function SellPage() {
       chargeError={method === "solana_qr" ? checkout.error : recordSale.error}
       pendingQr={qrSaleId ? { number: pendingSale.data?.number ?? null } : null}
       onShowQr={() => setQrOpen(true)}
+      orderNumber={
+        qrSaleId ? (pendingSale.data?.number ?? null) : (nextNumber.data?.number ?? null)
+      }
       photoVersions={photoVersions}
     />
   );

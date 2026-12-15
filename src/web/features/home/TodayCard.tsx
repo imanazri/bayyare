@@ -5,7 +5,7 @@ import { PlusIcon } from "@web/components/ui/icons";
 import { useLoopsArt } from "@web/components/ui/UserAvatar";
 import { assetLabel, money } from "@web/features/commerce/format";
 import { useAnalytics } from "@web/features/commerce/queries";
-import { useMe } from "@web/features/home/useMe";
+import { useAvatarSeed } from "@web/features/profile/useAvatarSeed";
 import { SkeletonBox } from "skullet/react";
 import { TextMorph } from "torph/react";
 
@@ -29,8 +29,7 @@ export function TodayCard() {
   const day = today();
   // Same key as the Overview's "Today" range, so the two share one request.
   const analytics = useAnalytics(day, day);
-  const me = useMe();
-  const art = useLoopsArt(me.data?.privyUserId ?? null);
+  const art = useLoopsArt(useAvatarSeed());
   const data = analytics.data;
   const c = data?.currency ?? "";
   const change = data ? vsYesterday(data.totals.gross, data.previous.gross) : null;

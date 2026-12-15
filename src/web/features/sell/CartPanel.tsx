@@ -69,6 +69,7 @@ export function CartPanel({
   chargeError,
   pendingQr,
   onShowQr,
+  orderNumber,
   photoVersions,
   className,
 }: {
@@ -99,6 +100,8 @@ export function CartPanel({
   /** An open QR sale the sheet was closed on. */
   pendingQr: { number: string | null } | null;
   onShowQr: () => void;
+  /** The sale's number: the open QR sale's, or the one the next sale will most likely get. */
+  orderNumber: string | null;
   /** Photo version by product id, from the catalogue (cart lines don't carry it). */
   photoVersions: ReadonlyMap<string, string | null>;
   className?: string;
@@ -120,6 +123,9 @@ export function CartPanel({
             <CartIcon size={20} className="shrink-0" />
             {empty ? "Cart" : `Cart · ${units} ${units === 1 ? "item" : "items"}`}
           </span>
+        }
+        description={
+          orderNumber ? <span className="tabular-nums">Order {orderNumber}</span> : undefined
         }
         action={
           !empty && !pendingQr ? (

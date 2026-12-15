@@ -14,6 +14,7 @@ import type {
 import type {
   CheckoutInput,
   ListSalesQuery,
+  NextSaleNumberResponse,
   RecordSaleInput,
   SaleDto,
   SaleListResponse,
@@ -95,6 +96,21 @@ export function useUpdateProductById() {
       }),
     onSuccess: (p) => {
       qc.setQueryData(["product", p.id], p);
+      void qc.invalidateQueries({ queryKey: ["products"] });
+      void qc.invalidateQueries({ queryKey: ["analytics"] });
+    },
+  });
+}
+
+/** Permanently delete a product (its sale lines keep their own copy). */
+export function useDeleteProduct() {
+  const call = useApi();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      call<null>(`/products/${encodeURIComponent(id)}`, { method: "DELETE" }),
+    onSuccess: (_, id) => {
+      qc.removeQueries({ queryKey: ["product", id] });
       void qc.invalidateQueries({ queryKey: ["products"] });
       void qc.invalidateQueries({ queryKey: ["analytics"] });
     },
@@ -210,6 +226,15 @@ export function useSale(id: string | undefined) {
     queryKey: ["sale", id],
     queryFn: () => call<SaleDto>(`/sales/${encodeURIComponent(id ?? "")}`),
     enabled: Boolean(id),
+  });
+}
+
+/** The number the next sale will most likely get (refetched whenever a sale changes). */
+export function useNextSaleNumber() {
+  const call = useApi();
+  return useQuery({
+    queryKey: ["sales", "next-number"],
+    queryFn: () => call<NextSaleNumberResponse>("/sales/next-number"),
   });
 }
 

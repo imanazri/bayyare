@@ -1408,3 +1408,6 @@ The coins section is no longer its own dark band. It's the first card of the fea
 ## 2026-12-16: A production build without VITE_PRIVY_APP_ID fails (user report: "Missing VITE_PRIVY_APP_ID" on the live site)
 - **Cause:** a deploy on 2026-12-15 was built from a fresh checkout that had no `.env`. Vite inlines `VITE_*` at build time, so the live bundle had no Privy app id and showed the "Missing VITE_PRIVY_APP_ID" screen instead of signing in.
 - **Fix:** `requireClientEnv()` in `vite.config.ts` throws during `vite build` when `VITE_PRIVY_APP_ID` is empty, so a build like that stops before it can be deployed. Dev is unaffected. A deploy from a separate checkout must copy `.env` (and `.dev.vars` for `vite preview`) into it first.
+
+## 2026-12-16: The env templates are no longer tracked (user request)
+`.env.example` and `.dev.vars.example` are gitignored and removed from the repo (the local copies stay). README → Setup now lists the keys for `.env` and `.dev.vars` instead, and the build guard's message points there.

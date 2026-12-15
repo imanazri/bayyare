@@ -66,7 +66,7 @@ function requireClientEnv(): Plugin {
     configResolved(config) {
       const missing = ["VITE_PRIVY_APP_ID"].filter((k) => !String(config.env[k] ?? "").trim());
       if (missing.length > 0) {
-        throw new Error(`${missing.join(", ")} missing: copy .env.example to .env and fill it in.`);
+        throw new Error(`${missing.join(", ")} missing: set it in .env (see README → Setup).`);
       }
     },
   };

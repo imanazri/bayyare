@@ -54,9 +54,34 @@ function landingPreload(): Plugin {
   };
 }
 
+/**
+ * Production builds fail without the client env. Without VITE_PRIVY_APP_ID the app ships a
+ * "Missing VITE_PRIVY_APP_ID" screen instead of signing in, which happened on 2026-12-15 when a
+ * deploy was built from a fresh checkout with no `.env`.
+ */
+function requireClientEnv(): Plugin {
+  return {
+    name: "require-client-env",
+    apply: "build",
+    configResolved(config) {
+      const missing = ["VITE_PRIVY_APP_ID"].filter((k) => !String(config.env[k] ?? "").trim());
+      if (missing.length > 0) {
+        throw new Error(`${missing.join(", ")} missing: copy .env.example to .env and fill it in.`);
+      }
+    },
+  };
+}
+
 export default defineConfig({
   // scootchNotes (dev-only, serves /api/notes) sits before cloudflare() so the Worker never sees that path.
-  plugins: [react(), tailwindcss(), scootchNotes(), cloudflare(), landingPreload()],
+  plugins: [
+    requireClientEnv(),
+    react(),
+    tailwindcss(),
+    scootchNotes(),
+    cloudflare(),
+    landingPreload(),
+  ],
   resolve: { alias },
   // 10-character hashes instead of the default 8, so every client file got a new URL once
   // (2026-12-15). Browsers and edges that cached index.html in place of a chunk during a deploy

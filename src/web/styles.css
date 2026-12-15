@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Katagami Text";
+  src: url("/fonts/KatagamiText-Variable.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
 @theme {
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }

@@ -3,6 +3,7 @@ import { Button } from "@web/components/ui/Button";
 import { Card } from "@web/components/ui/Card";
 import { DevnetBadge } from "@web/components/ui/DevnetBadge";
 import { useLocation, useNavigate } from "react-router";
+import { LandingPosDemo } from "./LandingPosDemo";
 
 // Public one-pager shown to signed-out visitors (AuthGate). Claims follow PLAN §16: the advantage
 // is verified USDC settlement and reuse, not "cheaper than banks".
@@ -61,7 +62,7 @@ export function LandingPage() {
   };
 
   return (
-    <main className="mx-auto flex min-h-full max-w-md flex-col gap-10 px-5 pt-5 pb-12">
+    <main className="grid min-h-full grid-cols-[minmax(1.25rem,1fr)_minmax(0,26rem)_minmax(1.25rem,1fr)] gap-y-10 pt-5 pb-12 [&>:not(#pos-demo)]:col-start-2">
       <header className="flex items-center justify-between gap-3">
         <span className="font-semibold tracking-tight">Gecko Payments</span>
         <button
@@ -102,6 +103,8 @@ export function LandingPage() {
           every transfer.
         </p>
       </section>
+
+      <LandingPosDemo />
 
       {/* Example invoice: makes the three currencies concrete. Illustrative, clearly labelled. */}
       <Card className="flex flex-col gap-3">

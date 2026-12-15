@@ -58,6 +58,22 @@ export default defineConfig({
   // scootchNotes (dev-only, serves /api/notes) sits before cloudflare() so the Worker never sees that path.
   plugins: [react(), tailwindcss(), scootchNotes(), cloudflare(), landingPreload()],
   resolve: { alias },
+  // 10-character hashes instead of the default 8, so every client file got a new URL once
+  // (2026-12-15). Browsers and edges that cached index.html in place of a chunk during a deploy
+  // kept that for a year (decisions.md: "Missing files are a 404"); new names skip those entries.
+  environments: {
+    client: {
+      build: {
+        rolldownOptions: {
+          output: {
+            entryFileNames: "assets/[name]-[hash:10].js",
+            chunkFileNames: "assets/[name]-[hash:10].js",
+            assetFileNames: "assets/[name]-[hash:10][extname]",
+          },
+        },
+      },
+    },
+  },
   server: {
     // Dev only: allow Cloudflare quick tunnels (https://*.trycloudflare.com) for real-phone testing.
     allowedHosts: [".trycloudflare.com"],

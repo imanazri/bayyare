@@ -12,22 +12,29 @@ import {
   useRef,
   useState,
 } from "react";
-import { COPY, EXAMPLE_PRODUCTS, quoteCart } from "./content";
+import tape from "./assets/tape.webp";
+import { COPY, EXAMPLE_CART, EXAMPLE_PRODUCTS, quoteCart } from "./content";
 import { QrSvg } from "./QrSvg";
 import { qrMatrix } from "./qr-matrix";
 import { StartButton } from "./StartButton";
 import type { Rect, ScreenMode, TabletScene } from "./tablet-scene";
 import type { Device } from "./tablet-screens";
-import { INITIAL_TILL, type TillAction, type TillState, tillReducer } from "./till";
+import {
+  INITIAL_TILL,
+  type ScreenName,
+  type TillAction,
+  type TillState,
+  tillReducer,
+} from "./till";
 import { useStart } from "./useStart";
 
 // Hero (Figma: hakatun, Frame 32): centred heading, sub and Start selling, then a café table
 // with the till on it: a brushed-aluminium tablet facing the viewer (a phone on small screens).
 // A "Try me" sticker on the device's top-left corner rings what's tappable. Visitors use the till
 // directly: tap products into the cart, Show QR, mark it paid (a labelled demo), New sale. Until
-// someone does, the screen loops a recording of the real app's Sell flow (labelled "Example");
-// the first tap, Try me or till key hands the screen over, and it returns to the video after
-// IDLE_MS without input (never under reduced motion). Keyboard and screen-reader
+// someone does, the screen cycles photos of the real app's Sell screens, zoomed in (the cart, the
+// QR, Paid; labelled "Example"), cross-fading between them; the first tap, Try me or till key hands the screen over, and it goes back to the
+// cycle after IDLE_MS without input (no cycle under reduced motion). Keyboard and screen-reader
 // users get the same actions as real buttons, and a live region says what the screen shows. The
 // scene is its own chunk, loaded after this paints; without WebGL a QR of this site stands in.
 // Every amount is an example at a fixed rate, and the QR only ever encodes the site's origin.
@@ -36,6 +43,13 @@ const ORIGIN = typeof window === "undefined" ? "" : window.location.origin;
 const PHONE_QUERY = "(max-width: 639px)";
 const HINT_MS = 1600;
 const IDLE_MS = 20_000;
+/** The demo cycle: each screen and how long it holds (ms). */
+const DEMO: readonly { screen: ScreenName; ms: number }[] = [
+  { screen: "till", ms: 3200 },
+  { screen: "qr", ms: 3200 },
+  { screen: "paid", ms: 2600 },
+];
+const DEMO_QUOTE = quoteCart(EXAMPLE_CART);
 
 function useDevice(): Device {
   const [phone, setPhone] = useState(
@@ -62,11 +76,10 @@ export function LandingHero() {
   const [hint, setHint] = useState(false);
   const device = useDevice();
   const reducedMotion = useReducedMotion();
-  const [mode, setMode] = useState<ScreenMode>(reducedMotion ? "till" : "video");
+  const [mode, setMode] = useState<ScreenMode>(reducedMotion ? "till" : "demo");
+  const [demoStep, setDemoStep] = useState(0);
   /** When the visitor last used the till (ms); the idle clock runs from here. */
   const [touched, setTouched] = useState(0);
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
   /** The visitor is using the till: show it, and restart the idle clock. */
   const wake = useCallback(() => {
     setMode("till");
@@ -80,9 +93,12 @@ export function LandingHero() {
     [wake],
   );
   const [till, dispatch] = useReducer(tillReducer, INITIAL_TILL);
-  const quote = useMemo(() => quoteCart(till.cart), [till.cart]);
+  const demo = mode === "demo";
+  const tillQuote = useMemo(() => quoteCart(till.cart), [till.cart]);
+  const quote = demo ? DEMO_QUOTE : tillQuote;
+  const screen = demo ? (DEMO[demoStep]?.screen ?? "till") : till.screen;
   const qr = useMemo(() => qrMatrix(ORIGIN), []);
-  const view = { device, screen: till.screen, quote, qr, network: NETWORK_NAME, hint };
+  const view = { device, screen, quote, qr, network: NETWORK_NAME, hint, mode };
   const viewRef = useRef(view);
   viewRef.current = view;
 
@@ -100,15 +116,7 @@ export function LandingHero() {
         if (disposed) return;
         let s: TabletScene;
         try {
-          s = createTabletScene(
-            canvasEl,
-            { ...viewRef.current, device },
-            {
-              video: `/landing/till-${device}`,
-              onVideoUnavailable: () => setMode("till"),
-            },
-          );
-          s.setMode(modeRef.current);
+          s = createTabletScene(canvasEl, { ...viewRef.current, device });
         } catch {
           setFallback(true);
           return;
@@ -172,22 +180,31 @@ export function LandingHero() {
     };
   }, [device, wake, act]);
 
-  // Redraw the screen whenever the till changes.
+  // Redraw the screen whenever the till or the demo step changes.
   useEffect(() => {
-    sceneRef.current?.setView({ screen: till.screen, quote, qr, network: NETWORK_NAME, hint });
-  }, [till.screen, quote, qr, hint]);
+    sceneRef.current?.setView({ screen, quote, qr, network: NETWORK_NAME, hint, mode });
+  }, [screen, quote, qr, hint, mode]);
 
+  // The demo cycle: each step holds, then the next screen cross-fades in.
   useEffect(() => {
-    sceneRef.current?.setMode(mode);
-  }, [mode]);
+    if (!demo) return;
+    const t = window.setTimeout(
+      () => setDemoStep((i) => (i + 1) % DEMO.length),
+      DEMO[demoStep]?.ms ?? 3000,
+    );
+    return () => window.clearTimeout(t);
+  }, [demo, demoStep]);
 
-  // Back to the video after a quiet spell, unless a till key still has focus.
+  // Back to the demo after a quiet spell, unless a till key still has focus.
   useEffect(() => {
     if (mode !== "till" || reducedMotion) return;
     const t = window.setTimeout(
       () => {
         if (keys.current?.contains(document.activeElement)) setTouched(Date.now());
-        else setMode("video");
+        else {
+          setDemoStep(0);
+          setMode("demo");
+        }
       },
       Math.max(0, touched + IDLE_MS - Date.now()),
     );
@@ -229,7 +246,18 @@ export function LandingHero() {
         >
           Sell anywhere
           <br />
-          with Bayyare POS
+          with{" "}
+          <span className="relative inline-block">
+            {/* A strip of clear tape stuck across the name. Tinted green with
+                filters. Static. */}
+            <img
+              src={tape}
+              alt=""
+              decoding="async"
+              className="pointer-events-none absolute top-1/2 left-1/2 block h-[118%] w-[108%] max-w-none -translate-x-1/2 -translate-y-1/2 rotate-[-2.5deg] object-fill [filter:sepia(1)_hue-rotate(40deg)_saturate(2.2)_drop-shadow(0_4px_10px_rgba(5,46,20,0.12))]"
+            />
+            <span className="relative">Bayyare POS</span>
+          </span>
         </h1>
         <p className="mt-6 max-w-[34rem] text-base text-neutral-700">{COPY.sub}</p>
         <StartButton className="mt-8" onClick={() => start("/sell")} />
@@ -271,7 +299,7 @@ export function LandingHero() {
           till={till}
           dispatch={act}
           onFocus={wake}
-          summary={mode === "video" ? COPY.tillVideo : describe(till, quote)}
+          summary={demo ? COPY.tillDemo : describe(till, quote)}
         />
       )}
     </section>

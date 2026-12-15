@@ -17,7 +17,7 @@
     "nhost:metadata": "bun --env-file=.dev.vars scripts/nhost-export-metadata.ts",
     "devnet:token": "bun --env-file=.dev.vars scripts/devnet-test-token.ts",
     "devnet:swap": "bun --env-file=.dev.vars scripts/devnet-swap-pools.ts",
-    "record:till": "bun scripts/record-landing-till.ts"
+    "capture:screens": "bun scripts/capture-landing-screens.ts"
   },
   "dependencies": {
     "@dicebear/core": "11.2.0",

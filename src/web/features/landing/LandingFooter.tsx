@@ -10,7 +10,7 @@ export function LandingFooter() {
     <footer className="bg-white px-5 pt-24 pb-8 lg:px-[8.3%]">
       <div className="flex flex-col items-center text-center">
         <p className="font-semibold text-[clamp(2.25rem,1rem+3.6vw,4.5rem)] leading-[1] tracking-[-0.045em]">
-          Ring up your first sale.
+          Sell Anywhere with Bayyare POS
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <StartButton onClick={() => start("/sell")} />

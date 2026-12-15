@@ -16,7 +16,7 @@ export const COPY = {
   sub: "Turn your phone or tablet into a crypto-enabled point of sale. Get paid in USDC, Solana, crypto coins or cash.",
   start: "Start selling",
   tryMe: "Try me: the till below is an example you can tap",
-  tillVideo: "Example video of a sale on the till.",
+  tillDemo: "Example sale cycling on the till: cart, QR, paid.",
   signIn: "Sign in",
   coinsTitle: "Supported coins",
   settleTitle: "Get paid in",
@@ -29,21 +29,29 @@ export const COPY = {
 } as const;
 
 export const FEATURES = [
-  { key: "products", title: "Products", body: "Prices, photos and stock counts in one catalogue." },
+  {
+    key: "products",
+    title: "Products",
+    body: "Prices, photos and stock counts in one catalogue.",
+    shot: "The Products page: revenue by product and the sales trend.",
+  },
   {
     key: "sell",
     title: "Sell",
     body: "Ring up a cart. Take cash, or show a Solana QR for the exact amount.",
+    shot: "The Shop till: product tiles and a cart paying by Solana QR in USDC.",
   },
   {
     key: "overview",
     title: "Overview",
     body: "Gross sales, orders, average order, top products and low stock.",
+    shot: "The Overview: sales today, gross sales, orders and average order.",
   },
   {
     key: "export",
     title: "Export",
     body: "Sales, items, payments and products as CSV for your accountant.",
+    shot: "The Export page: CSV records with the period picker open.",
   },
 ] as const;
 

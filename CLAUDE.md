@@ -29,8 +29,8 @@ The stack: Privy for login and embedded Solana wallets, CoinGecko for prices, So
 | Deploy to Cloudflare | `bun run deploy` |
 | Regenerate `Env` types | `bun run cf-typegen` (run after any `wrangler.jsonc` change; needs Node ≥ 22.12, otherwise `bunx --bun wrangler types`) |
 | Devnet test MYRC | `bun run devnet:token create` / `bun run devnet:token mint <mint> <wallet> <amount>` (local only) |
+| Landing screenshots | `bun run capture:screens [tablet\|phone\|features]` (local only; needs `bun run dev`; writes `public/landing/screens/*.jpg` and `public/landing/features/*.jpg`) |
 | Devnet swap pools | `bun run devnet:swap create [usdcPerPool] [SYMBOL…]` / `status` / `sync` / `fund <SYMBOL\|all> <usdc>` / `mint <SYMBOL> <wallet> <amount>` (local only; lookalike tokens + Orca pools) |
-| Landing till video | `bun run record:till` (local only; needs `bun run dev`; writes `public/landing/till-*.{mp4,webm}`) |
 
 Before reporting a task as done, run `check`, `typecheck`, `test` and `build`, and report the results as they are.
 

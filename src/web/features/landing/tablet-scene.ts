@@ -1,4 +1,5 @@
-// Static Three.js café. Render only on resize, asset load or a change to the interactive till.
+// Static Three.js café. Render only on resize, asset load, a change to the till's screen, and
+// during the short cross-fade between screens.
 import {
   CanvasTexture,
   CircleGeometry,
@@ -9,6 +10,8 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  NearestFilter,
+  NearestMipmapLinearFilter,
   NeutralToneMapping,
   OrthographicCamera,
   PCFShadowMap,
@@ -21,13 +24,14 @@ import {
   SRGBColorSpace,
   TextureLoader,
   Vector2,
-  VideoTexture,
   WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { EXAMPLE_PRODUCTS } from "./content";
-import { makeCafe, mulberry32 } from "./stall-props";
+import { makePoweredSigns, SIGN } from "./powered-signs";
+import { makeSolanaSticker, STICKER } from "./solana-sticker";
+import { makeStallProps, mulberry32 } from "./stall-props";
 import {
   drawScreen,
   hitAreas,
@@ -36,16 +40,15 @@ import {
   type ScreenAssets,
   type ScreenView,
 } from "./tablet-screens";
-import type { TillAction } from "./till";
+import type { ScreenName, TillAction } from "./till";
 
 export type Rect = { x: number; y: number; w: number; h: number };
-export type ScreenMode = "video" | "till";
-export type SceneOptions = {
-  /** The recorded Sell flow for this device, without extension (public/landing/till-*.mp4/webm). */
-  video?: string;
-  /** Called when the video can't play (autoplay blocked, decode error): stay on the till. */
-  onVideoUnavailable?: () => void;
-};
+/**
+ * "demo" shows photos of the real app's Sell screens (taps only wake the till); "till" is the
+ * visitor's canvas-drawn till.
+ */
+export type ScreenMode = "demo" | "till";
+export type SceneView = Omit<ScreenView, "assets" | "device"> & { mode: ScreenMode };
 
 export type TabletScene = {
   /**
@@ -53,12 +56,11 @@ export type TabletScene = {
    * device's box on the canvas, in CSS px.
    */
   resize: (w: number, h: number, stageHeight: number) => Rect;
-  setView: (view: Omit<ScreenView, "assets" | "device">) => void;
-  /** "video" loops the recorded Sell flow on the screen; "till" shows the tappable till. */
-  setMode: (mode: ScreenMode) => void;
+  /** A new screen or mode cross-fades in; a change on the same screen redraws in place. */
+  setView: (view: SceneView) => void;
   /**
-   * The till action under a point given in canvas CSS px, if any. While the video plays, any tap
-   * on the screen is "wake": it hands the screen to the visitor instead of acting.
+   * The till action under a point given in canvas CSS px, if any. In demo mode any tap on the
+   * screen is "wake": it hands the screen to the visitor instead of acting.
    */
   hit: (x: number, y: number) => TillAction | "wake" | null;
   dispose: () => void;
@@ -108,11 +110,34 @@ function brushed(): HTMLCanvasElement {
   return c;
 }
 
+/** A screen photo at the screen's size, with an "Example" pill at the top centre. */
+function stampExample(img: HTMLImageElement, w: number, h: number): HTMLCanvasElement {
+  const [c, ctx] = canvasOf(w, h);
+  if (!ctx) return c;
+  ctx.drawImage(img, 0, 0, w, h);
+  const u = w / (w > h ? 1600 : 750); // a hair bigger on the phone, which shows it smaller
+  ctx.font = `600 ${Math.round(22 * u)}px "Katagami Text", ui-sans-serif, system-ui, sans-serif`;
+  const label = "EXAMPLE";
+  const pw = ctx.measureText(label).width + 36 * u;
+  const ph = 42 * u;
+  const x = (w - pw) / 2;
+  const y = 18 * u;
+  ctx.fillStyle = "#0b0b0b";
+  ctx.beginPath();
+  ctx.roundRect(x, y, pw, ph, ph / 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffffff";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(label, w / 2, y + ph / 2 + u);
+  return c;
+}
+
 // Photograph the products before the first frame, sharing the hero's renderer and lighting.
 function productPhotos(
   renderer: WebGLRenderer,
   scene: Scene,
-  products: ReturnType<typeof makeCafe>["products"],
+  products: ReturnType<typeof makeStallProps>["products"],
 ) {
   const photos: ScreenAssets["photos"] = {};
   renderer.setSize(320, 160, false);
@@ -140,8 +165,7 @@ function productPhotos(
 
 export function createTabletScene(
   canvas: HTMLCanvasElement,
-  initial: Omit<ScreenView, "assets">,
-  options: SceneOptions = {},
+  initial: SceneView & { device: ScreenView["device"] },
 ): TabletScene {
   const device = initial.device;
   const dev = DEVICE[device];
@@ -174,7 +198,7 @@ export function createTabletScene(
   const rim = new DirectionalLight(0xfff8eb, 0.86);
   rim.position.set(2, 2, -4);
   scene.add(key, rim);
-  const { products, stand, shadow } = makeCafe(keep);
+  const { products, clothes, shadow } = makeStallProps(keep);
   let assets: ScreenAssets = { photos: productPhotos(renderer, scene, products) };
   const phone = device === "phone";
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -197,10 +221,17 @@ export function createTabletScene(
   key.shadow.intensity = 0.82;
   keep(key.shadow);
 
-  // The oak wraps continuously over the eased edge. Oak Veneer 03 by Poly Haven (CC0)
+  // Low-resolution plank texture adapted from Oak Veneer 03 by Poly Haven (CC0)
   // https://polyhaven.com/a/oak_veneer_03
   let disposed = false;
-  const oak = keep(new MeshStandardMaterial({ color: 0xe7c598, roughness: 0.66 }));
+  const oak = keep(
+    new MeshStandardMaterial({
+      color: 0xe5ae73,
+      roughness: 1,
+      flatShading: true,
+      envMapIntensity: 0.34,
+    }),
+  );
   const wood = keep(
     new TextureLoader().load("/landing/oak.webp", () => {
       if (disposed) return;
@@ -212,13 +243,19 @@ export function createTabletScene(
   );
   wood.colorSpace = SRGBColorSpace;
   wood.wrapS = wood.wrapT = RepeatWrapping;
-  wood.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  wood.magFilter = NearestFilter;
+  wood.minFilter = NearestMipmapLinearFilter;
   const tableDepth = 2.72;
-  const slab = keep(new RoundedBoxGeometry(40, 0.32, tableDepth, 4, 0.032));
+  const slab = keep(new RoundedBoxGeometry(40, 0.32, tableDepth, 1, 0.05));
   const pos = slab.getAttribute("position");
   const uv = slab.getAttribute("uv");
   for (let i = 0; i < pos.count; i++) {
-    uv.setXY(i, pos.getX(i) / 4 + 0.5, (pos.getY(i) - pos.getZ(i)) / 4 + 0.45);
+    // Fit four planks across the top and continue the grain over the bevel.
+    uv.setXY(
+      i,
+      pos.getX(i) / (2 * tableDepth) + 0.5,
+      (pos.getY(i) - 0.16 - pos.getZ(i)) / tableDepth + 0.5,
+    );
   }
   const table = new Mesh(slab, oak);
   table.receiveShadow = true;
@@ -227,8 +264,17 @@ export function createTabletScene(
   const counter = new Group();
   const coffees = new Group();
   coffees.add(products.latte, products.flatWhite);
-  counter.add(coffees, stand);
+  counter.add(coffees, clothes);
   scene.add(counter);
+  // "Powered by" table tents; their faces repaint once the logos and font are in.
+  const signs = makePoweredSigns(keep, shadow);
+  counter.add(signs.privy, signs.coingecko);
+  // A "WE LOVE SOLANA" sticker on the table in front of the stand.
+  const { sticker, ready: stickerReady } = makeSolanaSticker(keep);
+  counter.add(sticker);
+  void Promise.all([signs.ready, stickerReady]).then(() => {
+    if (!disposed) render();
+  });
 
   const grain = keep(new CanvasTexture(brushed()));
   grain.colorSpace = SRGBColorSpace;
@@ -273,8 +319,10 @@ export function createTabletScene(
   glass.position.z = 0.035;
   unit.add(glass);
 
-  let view: Omit<ScreenView, "assets"> = initial;
-  const screenTex = keep(new CanvasTexture(drawScreen({ ...view, assets })));
+  let view: SceneView & { device: ScreenView["device"] } = initial;
+  // Everything the screen shows is painted into one canvas of a fixed size.
+  const [face, faceCtx] = canvasOf(SW, SH);
+  const screenTex = keep(new CanvasTexture(face));
   screenTex.colorSpace = SRGBColorSpace;
   const dispW = dev.w - 2 * dev.bezel;
   const dispH = (dispW * SH) / SW;
@@ -284,8 +332,10 @@ export function createTabletScene(
   for (let i = 0; i < xy.count; i++) {
     coords.setXY(i, xy.getX(i) / dispW + 0.5, xy.getY(i) / dispH + 0.5);
   }
-  const screenMat = keep(new MeshBasicMaterial({ map: screenTex, toneMapped: false }));
-  const screen = new Mesh(display, screenMat);
+  const screen = new Mesh(
+    display,
+    keep(new MeshBasicMaterial({ map: screenTex, toneMapped: false })),
+  );
   screen.position.z = 0.037;
   unit.add(screen);
   const lens = new Mesh(keep(new CircleGeometry(0.012, 24)), polished);
@@ -319,7 +369,7 @@ export function createTabletScene(
   shadow(counter, dev.foot * 1.95, depth * 1.85, 0.66);
   shadow(counter, dev.w * 1.6, 1.85, 0.23, 0, 0, -0.1);
 
-  // An elevated, long-lens view exposes the pastries and table while keeping the
+  // An elevated, long-lens view exposes the clothing and table while keeping the
   // display almost square to the camera. All sizing below is in world units.
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 40);
   const pitch = 0.333;
@@ -330,87 +380,69 @@ export function createTabletScene(
   function render() {
     renderer.render(scene, camera);
   }
-  function redrawScreen() {
-    screenTex.image = drawScreen({ ...view, assets });
+  // Photos of the real Sell screens, zoomed in (scripts/capture-landing-screens.ts), each stamped
+  // "Example". Until they load, the demo shows the drawn screens.
+  const shots: Partial<Record<ScreenName, HTMLCanvasElement>> = {};
+  for (const name of ["till", "qr", "paid"] as const) {
+    const img = new Image();
+    img.src = `/landing/screens/${device}-${name}.jpg`;
+    img
+      .decode()
+      .then(() => {
+        if (disposed) return;
+        shots[name] = stampExample(img, SW, SH);
+        if (view.mode === "demo" && view.screen === name) show(false);
+      })
+      .catch(() => {});
+  }
+  function source(): CanvasImageSource {
+    const shot = view.mode === "demo" ? shots[view.screen] : undefined;
+    return shot ?? drawScreen({ ...view, assets });
+  }
+  /** Paint `src`, with `prev` on top at `fade` opacity while a cross-fade runs. */
+  function paint(src: CanvasImageSource, prev?: CanvasImageSource, fade = 0) {
+    if (!faceCtx) return;
+    faceCtx.clearRect(0, 0, SW, SH);
+    faceCtx.drawImage(src, 0, 0, SW, SH);
+    if (prev && fade > 0) {
+      faceCtx.globalAlpha = fade;
+      faceCtx.drawImage(prev, 0, 0, SW, SH);
+      faceCtx.globalAlpha = 1;
+    }
     screenTex.needsUpdate = true;
     render();
   }
-  // ---------- The recorded Sell flow, looping on the screen until a visitor takes over ----------
-  // Rendering stays on demand: one render per decoded video frame while it plays, none when it
-  // is paused (till mode, scrolled away, or the tab hidden).
-  let mode: ScreenMode = "till";
-  let onScreen = true;
-  let videoReady = false;
-  let video: HTMLVideoElement | null = null;
-  let videoTex: VideoTexture | null = null;
-  const showingVideo = () => mode === "video" && videoReady && videoTex !== null;
-  function applyScreen() {
-    const map = showingVideo() && videoTex ? videoTex : screenTex;
-    if (screenMat.map !== map) {
-      screenMat.map = map;
-      screenMat.needsUpdate = true;
+
+  // The cross-fade: the last screen fades out over the next one. Colour only; nothing moves.
+  const FADE_MS = 480;
+  const easeInOut = (t: number) => t * t * (3 - 2 * t);
+  let shown: CanvasImageSource = face;
+  let fadeFrame = 0;
+  function show(crossFade: boolean) {
+    cancelAnimationFrame(fadeFrame);
+    const next = source();
+    const prev = shown;
+    shown = next;
+    if (!crossFade || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      paint(next);
+      return;
     }
-    render();
+    const t0 = performance.now();
+    const step = (now: number) => {
+      if (disposed) return;
+      const t = Math.min(1, (now - t0) / FADE_MS);
+      paint(next, prev, 1 - easeInOut(t));
+      if (t < 1) fadeFrame = requestAnimationFrame(step);
+    };
+    fadeFrame = requestAnimationFrame(step);
   }
-  function onFrame() {
-    if (!video || video.paused || disposed) return;
-    if (videoTex) videoTex.needsUpdate = true;
-    render();
-    if (typeof video.requestVideoFrameCallback === "function") {
-      video.requestVideoFrameCallback(onFrame);
-    } else {
-      requestAnimationFrame(onFrame);
-    }
-  }
-  function videoFailed() {
-    if (!video) return;
-    videoReady = false;
-    video.pause();
-    video = null;
-    applyScreen();
-    options.onVideoUnavailable?.();
-  }
-  function syncPlayback() {
-    if (!video) return;
-    const want = mode === "video" && onScreen && !document.hidden && !disposed;
-    if (want && video.paused) {
-      video.play().then(onFrame, videoFailed);
-    } else if (!want && !video.paused) {
-      video.pause();
-    }
-  }
-  if (options.video) {
-    const v = document.createElement("video");
-    v.muted = true;
-    v.loop = true;
-    v.playsInline = true;
-    v.preload = "auto";
-    v.setAttribute("muted", "");
-    v.setAttribute("playsinline", "");
-    // H.264 where it plays (Safari, most browsers); VP9 for Chromium builds without it.
-    const h264 = v.canPlayType('video/mp4; codecs="avc1.640028"') !== "";
-    v.src = `${options.video}.${h264 ? "mp4" : "webm"}`;
-    v.addEventListener("playing", () => {
-      videoReady = true;
-      applyScreen();
-    });
-    v.addEventListener("error", videoFailed);
-    video = v;
-    videoTex = keep(new VideoTexture(v));
-    videoTex.colorSpace = SRGBColorSpace;
-  }
-  const visibility = new IntersectionObserver(([entry]) => {
-    onScreen = entry?.isIntersecting ?? true;
-    syncPlayback();
-  });
-  visibility.observe(canvas);
-  document.addEventListener("visibilitychange", syncPlayback);
+  show(false);
 
   // Redraw once fonts and the USDC logo are in.
   void loadScreenAssets().then((loaded) => {
     if (disposed) return;
     assets = { ...assets, ...loaded };
-    redrawScreen();
+    show(false);
   });
 
   let size = { w: 0, h: 0, stageHeight: 0 };
@@ -445,12 +477,35 @@ export function createTabletScene(
       const side = (w / scale - dev.w) / 2;
       const propScale = Math.min(0.99, Math.max(phone ? 0.48 : 0.68, side / 1.91));
       const gap = Math.min(0.29, Math.max(phone ? 0.035 : 0.07, (side - 1.74 * propScale) * 0.48));
-      stand.scale.setScalar(propScale);
-      stand.position.set(dev.w / 2 + gap + 0.87 * propScale, 0, -0.08);
+      const stackScale = Math.min(propScale, (side - gap) / 1.68);
+      clothes.scale.setScalar(stackScale);
+      clothes.position.set(dev.w / 2 + gap + 0.82 * stackScale, 0, -0.08);
       coffees.scale.setScalar(propScale);
       coffees.position.x = -dev.w / 2 - gap;
       products.flatWhite.position.set(-0.38, 0, 0.38);
       products.latte.position.set(-Math.min(0.98, side / propScale - 0.36), 0, -0.35);
+      // The tents stand under the device's lower corners, either side of the stand (in front of
+      // the side props on a phone, where there's no room under it), turned in a little.
+      const signScale = phone ? 0.72 : 1;
+      const signX = phone
+        ? dev.w / 2 + gap + 0.2
+        : dev.foot / 2 + 0.07 + (SIGN.w / 2) * Math.cos(0.22);
+      const signZ = phone ? 0.5 : 0.3;
+      for (const [sign, dir] of [
+        [signs.privy, -1],
+        [signs.coingecko, 1],
+      ] as const) {
+        sign.scale.setScalar(signScale);
+        sign.position.set(dir * signX, 0, signZ);
+        sign.rotation.y = -dir * 0.22;
+      }
+      // The sticker fills the strip of table between the stand's base and the front edge.
+      const baseFront = 0.01 + depth / 2;
+      const stickerScale = Math.min(phone ? 0.55 : 1, (front - baseFront - 0.08) / STICKER.d);
+      sticker.visible = stickerScale > 0.3;
+      sticker.scale.setScalar(Math.max(0.01, stickerScale));
+      sticker.position.set(0, 0.002, baseFront + 0.05 + (STICKER.d * stickerScale) / 2);
+      sticker.rotation.z = 0.045;
       renderer.shadowMap.needsUpdate = true;
       render();
       deviceBox = {
@@ -462,22 +517,16 @@ export function createTabletScene(
       return deviceBox;
     },
     setView(next) {
+      const crossFade = next.screen !== view.screen || next.mode !== view.mode;
       view = { ...next, device };
-      redrawScreen();
-    },
-    setMode(next) {
-      if (next === mode) return;
-      mode = next;
-      if (video && mode === "video") video.currentTime = 0;
-      syncPlayback();
-      applyScreen();
+      show(crossFade);
     },
     hit(x, y) {
       ndc.set((x / size.w) * 2 - 1, -(y / size.h) * 2 + 1);
       raycaster.setFromCamera(ndc, camera);
       const uv = raycaster.intersectObject(screen, false)[0]?.uv;
       if (!uv) return null;
-      if (showingVideo()) return "wake";
+      if (view.mode === "demo") return "wake";
       const px = uv.x * SW;
       const py = (1 - uv.y) * SH;
       const area = hitAreas(view).find(
@@ -487,13 +536,7 @@ export function createTabletScene(
     },
     dispose() {
       disposed = true;
-      visibility.disconnect();
-      document.removeEventListener("visibilitychange", syncPlayback);
-      if (video) {
-        video.pause();
-        video.removeAttribute("src");
-        video.load();
-      }
+      cancelAnimationFrame(fadeFrame);
       for (const x of disposables) x.dispose();
       envRT.dispose();
       renderer.dispose();

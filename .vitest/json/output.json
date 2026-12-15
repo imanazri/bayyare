@@ -1,0 +1,185 @@
+{
+  "numTotalTestSuites": 5,
+  "numPassedTestSuites": 3,
+  "numFailedTestSuites": 2,
+  "numPendingTestSuites": 0,
+  "numTotalTests": 13,
+  "numPassedTests": 12,
+  "numFailedTests": 1,
+  "numPendingTests": 0,
+  "numTodoTests": 0,
+  "snapshot": {
+    "added": 0,
+    "failure": false,
+    "filesAdded": 0,
+    "filesRemoved": 0,
+    "filesRemovedList": [],
+    "filesUnmatched": 0,
+    "filesUpdated": 0,
+    "matched": 0,
+    "total": 0,
+    "unchecked": 0,
+    "uncheckedKeysByFile": [],
+    "unmatched": 0,
+    "updated": 0,
+    "didUpdate": false
+  },
+  "startTime": 1797260283822,
+  "success": false,
+  "testResults": [
+    {
+      "assertionResults": [
+        {
+          "ancestorTitles": ["manual sales"],
+          "fullName": "manual sales prices lines from the merchant's own products and records them paid",
+          "status": "passed",
+          "title": "prices lines from the merchant's own products and records them paid",
+          "duration": 155,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["manual sales"],
+          "fullName": "manual sales refuses a client-set price on a product line, and archived or unknown products",
+          "status": "passed",
+          "title": "refuses a client-set price on a product line, and archived or unknown products",
+          "duration": 4,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["manual sales"],
+          "fullName": "manual sales rejects a sale dated in the future",
+          "status": "passed",
+          "title": "rejects a sale dated in the future",
+          "duration": 1,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["Solana QR checkout"],
+          "fullName": "Solana QR checkout quotes USDC from a fresh price, rounded up, paid to the merchant's own wallet",
+          "status": "passed",
+          "title": "quotes USDC from a fresh price, rounded up, paid to the merchant's own wallet",
+          "duration": 14,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["Solana QR checkout"],
+          "fullName": "Solana QR checkout quotes MYRC at par for a ringgit sale, after an in-band price",
+          "status": "passed",
+          "title": "quotes MYRC at par for a ringgit sale, after an in-band price",
+          "duration": 2,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["Solana QR checkout"],
+          "fullName": "Solana QR checkout refuses MYRC outside its peg band, and stale prices",
+          "status": "failed",
+          "title": "refuses MYRC outside its peg band, and stale prices",
+          "duration": 4,
+          "failureMessages": [
+            "AssertionError: expected 201 to be 503 // Object.is equality\n    at /Users/imannazri/conductor/workspaces/geckohakaton/tianjin/src/worker/routes/sales.test.ts:227:50\n    at async file:///Users/imannazri/conductor/workspaces/geckohakaton/tianjin/node_modules/vitest/dist/chunks/run.zBhXlcZQ.js:2864:20"
+          ],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["Solana QR checkout"],
+          "fullName": "Solana QR checkout needs the merchant's wallet",
+          "status": "passed",
+          "title": "needs the merchant's wallet",
+          "duration": 1,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["settlement sync"],
+          "fullName": "settlement sync settles an exact finalized payment with its settlement value",
+          "status": "passed",
+          "title": "settles an exact finalized payment with its settlement value",
+          "duration": 5,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["settlement sync"],
+          "fullName": "settlement sync records a short payment for review, never as paid",
+          "status": "passed",
+          "title": "records a short payment for review, never as paid",
+          "duration": 4,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["settlement sync"],
+          "fullName": "settlement sync reports a confirmed-but-not-final payment without settling it",
+          "status": "passed",
+          "title": "reports a confirmed-but-not-final payment without settling it",
+          "duration": 2,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["settlement sync"],
+          "fullName": "settlement sync skips signatures already recorded",
+          "status": "passed",
+          "title": "skips signatures already recorded",
+          "duration": 3,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["void"],
+          "fullName": "void can't void a sale paid on Solana",
+          "status": "passed",
+          "title": "can't void a sale paid on Solana",
+          "duration": 1,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        },
+        {
+          "ancestorTitles": ["void"],
+          "fullName": "void 404s another merchant's sale",
+          "status": "passed",
+          "title": "404s another merchant's sale",
+          "duration": 0,
+          "failureMessages": [],
+          "meta": {},
+          "tags": [],
+          "benchmarks": []
+        }
+      ],
+      "startTime": 1797260284759,
+      "endTime": 1797260284956,
+      "status": "failed",
+      "message": "",
+      "name": "/Users/imannazri/conductor/workspaces/geckohakaton/tianjin/src/worker/routes/sales.test.ts"
+    }
+  ]
+}

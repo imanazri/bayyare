@@ -1,0 +1,446 @@
+@import "tailwindcss";
+/* shadcn/ui (Radix): enter/exit keyframes and its data-* state variants. Components live in
+   components/ui/shadcn and are restyled to these tokens; see the bridge at the end of this file. */
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* ---------- Fonts (self-hosted in public/fonts; see docs/decisions.md 2026-12-08) ---------- */
+
+/* Katagami Text (OFL): UI face. Latin + currency-symbol subset, weight axis clipped to 400–600. */
+@font-face {
+  font-family: "Katagami Text";
+  src: url("/fonts/KatagamiText-Variable.woff2") format("woff2");
+  font-weight: 400 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* PP Neue Corp Compact Ultrabold (commercial licence): marketing headings only. */
+@font-face {
+  font-family: "PP Neue Corp Compact";
+  src:
+    url("/fonts/PPNeueCorp-CompactUltrabold.woff2") format("woff2"),
+    url("/fonts/PPNeueCorp-CompactUltrabold.woff") format("woff");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* ---------- Design tokens ----------
+   Rules of use (cheat sheet in src/web/components/ui/README.md):
+   - brand-400 (#DBFA3D) is a FILL colour. On white it is ~1.2:1, so never use it for text, borders
+     that carry meaning, or focus rings on light surfaces. Put text-ink on it (~16.7:1).
+     For brand-tinted text on white use brand-800 (6.4:1) or darker.
+   - Semantic colours say what they mean: warning (amber), danger (rose), success (emerald),
+     info (sky). Don't reach for raw palette names in components.
+   - Weights: font-normal 400, font-medium 500, font-semibold 600. Nothing else is shipped.
+   - `static`: every token is emitted even if no utility uses it, so var(--color-…) works in
+     inline styles and JS (the dev component gallery relies on this). */
+@theme static {
+  /* Typography */
+  --font-sans:
+    "Katagami Text", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "PP Neue Corp Compact", "Arial Narrow", "Katagami Text", sans-serif;
+
+  /* UI letter spacing: slightly negative, tightening as size grows (Inter's dynamic metrics;
+     Katagami is Inter-derived). Every text-* utility applies its value; tracking-* overrides. */
+  --tracking-mono: 0em; /* monospace keeps its designed spacing */
+  --tracking-numeric: 0em; /* tabular digits: neutral, so big amounts never feel cramped */
+  --tracking-display: 0.005em; /* PP Neue Corp, condensed uppercase */
+  --text-xs--letter-spacing: -0.003em;
+  --text-sm--letter-spacing: -0.006em;
+  --text-base--letter-spacing: -0.011em;
+  --text-lg--letter-spacing: -0.014em;
+  --text-xl--letter-spacing: -0.017em;
+  --text-2xl--letter-spacing: -0.019em;
+  --text-3xl--letter-spacing: -0.021em;
+
+  /* Form labels (TextField, Picker, DateField…): 13px */
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.125rem;
+  --text-label--letter-spacing: -0.004em;
+
+  /* Display scale for font-display (condensed, uppercase): tight leading, slight positive tracking */
+  --text-display-sm: 2.25rem; /* 36px */
+  --text-display-sm--line-height: 0.95;
+  --text-display-sm--letter-spacing: var(--tracking-display);
+  --text-display-md: 3rem; /* 48px */
+  --text-display-md--line-height: 0.92;
+  --text-display-md--letter-spacing: var(--tracking-display);
+  --text-display-lg: 3.75rem; /* 60px */
+  --text-display-lg--line-height: 0.9;
+  --text-display-lg--letter-spacing: var(--tracking-display);
+  /* Landing hero only: fluid, 56px on phones up to 120px on wide screens. */
+  --text-display-xl: clamp(3.5rem, 2rem + 6vw, 7.5rem);
+  --text-display-xl--line-height: 0.86;
+  --text-display-xl--letter-spacing: var(--tracking-display);
+
+  /* Brand: OKLCH ramp around #DBFA3D (hue 118.9), 400 is the exact brand colour */
+  --color-brand-50: #f9fdee;
+  --color-brand-100: #f3fcd6;
+  --color-brand-200: #ebfdaf;
+  --color-brand-300: #e3fd7b;
+  --color-brand-400: #dbfa3d;
+  --color-brand-500: #c4e202;
+  --color-brand-600: #9ab208;
+  --color-brand-700: #728503;
+  --color-brand-800: #576604;
+  --color-brand-900: #455106;
+  --color-brand-950: #262d01;
+  /* Top of the app background wash, fading to white. Neutral grey (user request, 2026-12-15):
+     lime is kept for actions. A fill only, never text. */
+  --color-page-wash: #ebebeb;
+  --color-brand: var(--color-brand-400);
+  /* Ink: primary text and dark fills */
+  --color-ink: var(--color-neutral-950);
+
+  /* Semantic: warning = amber */
+  --color-warning-50: var(--color-amber-50);
+  --color-warning-100: var(--color-amber-100);
+  --color-warning-200: var(--color-amber-200);
+  --color-warning-300: var(--color-amber-300);
+  --color-warning-400: var(--color-amber-400);
+  --color-warning-500: var(--color-amber-500);
+  --color-warning-600: var(--color-amber-600);
+  --color-warning-700: var(--color-amber-700);
+  --color-warning-800: var(--color-amber-800);
+  --color-warning-900: var(--color-amber-900);
+  --color-warning-950: var(--color-amber-950);
+
+  /* Semantic: danger = rose */
+  --color-danger-50: var(--color-rose-50);
+  --color-danger-100: var(--color-rose-100);
+  --color-danger-200: var(--color-rose-200);
+  --color-danger-300: var(--color-rose-300);
+  --color-danger-400: var(--color-rose-400);
+  --color-danger-500: var(--color-rose-500);
+  --color-danger-600: var(--color-rose-600);
+  --color-danger-700: var(--color-rose-700);
+  --color-danger-800: var(--color-rose-800);
+  --color-danger-900: var(--color-rose-900);
+  --color-danger-950: var(--color-rose-950);
+
+  /* Semantic: success = emerald */
+  --color-success-50: var(--color-emerald-50);
+  --color-success-100: var(--color-emerald-100);
+  --color-success-200: var(--color-emerald-200);
+  --color-success-300: var(--color-emerald-300);
+  --color-success-400: var(--color-emerald-400);
+  --color-success-500: var(--color-emerald-500);
+  --color-success-600: var(--color-emerald-600);
+  --color-success-700: var(--color-emerald-700);
+  --color-success-800: var(--color-emerald-800);
+  --color-success-900: var(--color-emerald-900);
+  --color-success-950: var(--color-emerald-950);
+
+  /* Semantic: info = sky */
+  --color-info-50: var(--color-sky-50);
+  --color-info-100: var(--color-sky-100);
+  --color-info-200: var(--color-sky-200);
+  --color-info-300: var(--color-sky-300);
+  --color-info-400: var(--color-sky-400);
+  --color-info-500: var(--color-sky-500);
+  --color-info-600: var(--color-sky-600);
+  --color-info-700: var(--color-sky-700);
+  --color-info-800: var(--color-sky-800);
+  --color-info-900: var(--color-sky-900);
+  --color-info-950: var(--color-sky-950);
+
+  /* Spacing: Tailwind's 4px grid (--spacing: 0.25rem) stays the base for p-4, gap-3 etc.
+     Semantic steps on top of it: px-page, gap-section, p-card, gap-stack, min-h-tap. */
+  --spacing-page: 1rem; /* 16px horizontal page gutter */
+  --spacing-section: 1.5rem; /* 24px between page sections */
+  --spacing-card: 1rem; /* 16px card padding */
+  --spacing-stack: 0.75rem; /* 12px between sibling items */
+  --spacing-tap: 2.75rem; /* 44px minimum touch target */
+  --spacing-control: 2.5rem; /* 40px button height; Button extends its hit area to 44px */
+
+  /* Charts (validated with the dataviz skill's palette checker, light surface):
+     categorical slots 1-4 in fixed order + "other"; positive/negative is the P&L diverging pair.
+     Slots 2-4 are under 3:1 on white, so every chart using them ships visible labels (legend). */
+  --color-chart-1: #257de0;
+  --color-chart-2: #f47230;
+  --color-chart-3: #00b894;
+  --color-chart-4: #f2a600;
+  /* Lime for line series: brand-700 (4.1:1 on white). brand-400 is too light (1.2:1) for a 2px line. */
+  --color-chart-lime: var(--color-brand-700);
+  --color-chart-other: #a3a3a3;
+  --color-chart-positive: #257de0;
+  --color-chart-negative: #d9473f;
+  --color-chart-grid: #e5e5e5;
+
+  /* Page container (max-w-app): 448px on phones and tablets, doubled to 896px from lg (1024px). */
+  --container-app: 28rem;
+  --container-app-desktop: 56rem;
+
+  /* Radius */
+  --radius-control: 0.75rem; /* 12px: buttons, inputs, segmented control */
+  --radius-control-sm: 0.375rem; /* 6px: small (32px) buttons, tab pills, pager */
+  --radius-card: 1rem; /* 16px: cards, sheets */
+  --radius-pill: 9999px; /* badges, chips */
+
+  /* Motion: snappy ease-out, under 200ms. It's the default for every transition-* utility, so
+     components don't set duration/ease themselves; use duration-(--duration-snappy) ease-snappy
+     only in custom CSS. Spinners keep their own linear loop. */
+  --ease-snappy: cubic-bezier(0.23, 1, 0.32, 1);
+  --duration-snappy: 160ms;
+  --default-transition-duration: var(--duration-snappy);
+  --default-transition-timing-function: var(--ease-snappy);
+  /* Empty-state icon: a slow, small bob and tilt on loop (decorative; off under reduced motion). */
+  --animate-idle-float: idle-float 3.6s ease-in-out infinite;
+  @keyframes idle-float {
+    0%,
+    100% {
+      transform: translateY(0) rotate(0deg);
+    }
+    50% {
+      transform: translateY(-3px) rotate(-3deg);
+    }
+  }
+
+  /* Win reveal: the ink settles from the full brand lime to its tint. Colour only, no movement
+     (motion-safe: at call sites). */
+  --animate-reveal-ink: reveal-ink 1.2s var(--ease-snappy) both;
+  @keyframes reveal-ink {
+    from {
+      background-color: var(--color-brand-400);
+    }
+    to {
+      background-color: var(--color-brand-50);
+    }
+  }
+
+  /* Chart entrances: short and front-loaded (ease-snappy), replayed when the data changes, none
+     under reduced motion (call sites use motion-safe:). Columns grow from their baseline, a line
+     wipes in left to right with its gradient, and marker dots pop in as the line reaches them.
+     The `scale` property (not transform) leaves Tailwind's translate utilities alone. The wipe
+     overshoots the box by 12px so the stroke and dots at the edges are never clipped. */
+  --animate-bar-grow: bar-grow 420ms var(--ease-snappy) both;
+  @keyframes bar-grow {
+    from {
+      scale: 1 0;
+    }
+  }
+  /* Onboarding stepper: a light band sweeps left to right over the current step's black bar, on a
+     loop, like a loading bar (only the highlight moves; the bar stays still). motion-safe: at the
+     call site; reduced motion keeps the bar plain black. */
+  --animate-step-shimmer: step-shimmer 1.6s linear infinite;
+  @keyframes step-shimmer {
+    from {
+      background-position: -100% 0;
+    }
+    to {
+      background-position: 200% 0;
+    }
+  }
+  --animate-chart-wipe: chart-wipe 560ms var(--ease-snappy) both;
+  @keyframes chart-wipe {
+    from {
+      clip-path: inset(-12px 100% -12px -12px);
+    }
+    to {
+      clip-path: inset(-12px -12px -12px -12px);
+    }
+  }
+  --animate-dot-pop: dot-pop 240ms var(--ease-snappy) both;
+  @keyframes dot-pop {
+    from {
+      scale: 0;
+      opacity: 0;
+    }
+  }
+
+  /* Button depth: inner top highlight, inner bottom edge, soft drop shadow. Pair with a 1px
+     `ring-*` one shade darker than the fill (the ring composes with --tw-shadow in box-shadow). */
+  --shadow-button-brand:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.75), inset 0 -1px 0 0 rgb(87 102 4 / 0.1),
+    0 1px 2px 0 rgb(10 10 10 / 0.07), 0 2px 4px -1px rgb(10 10 10 / 0.04);
+  --shadow-button-ink:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.16), inset 0 -1px 0 0 rgb(0 0 0 / 0.35),
+    0 1px 2px 0 rgb(10 10 10 / 0.2), 0 2px 4px -1px rgb(10 10 10 / 0.1);
+  /* Cards and till tiles: a soft lift off the page, no hard edge. */
+  --shadow-card: 0 1px 1px 0 rgb(10 10 10 / 0.02), 0 8px 24px -12px rgb(10 10 10 / 0.06);
+  /* Segmented control track: a faint inner shadow, so the raised active segment sits in a well. */
+  --shadow-segment-track: inset 0 1px 2px 0 rgb(10 10 10 / 0.035);
+  /* The picked segment: a soft lift, lighter than a button's. */
+  --shadow-segment: 0 1px 2px 0 rgb(10 10 10 / 0.05), 0 3px 8px -4px rgb(10 10 10 / 0.06);
+  /* Floating pill nav: inner top highlight + a wide, soft lift off the page. */
+  --shadow-nav:
+    inset 0 1px 0 0 rgb(255 255 255 / 0.08), 0 10px 30px -8px rgb(10 10 10 / 0.45),
+    0 4px 10px -4px rgb(10 10 10 / 0.25);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* Page grain (Figma "Site" → "noise": monotone noise at 7.5 % over a white page, under every card).
+   One 160 px SVG tile, rasterised once and repeated: grey 190 at ~8 % alpha, so white lands at
+   about #f9f9f9 with ±1 level of grain, the same tone as the design. Cards are opaque white, so the
+   grain stays on the background only. */
+body {
+  @apply bg-white font-sans text-ink antialiased;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g' x='0' y='0' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.745 0 0 0 0 0.745 0 0 0 0 0.745 0.15 0 0 0 0.009'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+  /* Text without a size class is 16px, so it takes the text-base spacing. */
+  letter-spacing: var(--text-base--letter-spacing);
+}
+
+/* Grain for the landing's dark green bands (features, footer): the page grain's tile with light
+   noise instead of grey, about 2–9 % white, so it reads on near-black. Layers over the element's
+   background colour; set `--grain-under` (e.g. a gradient) to put an image beneath it. */
+@utility grain-dark {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g' x='0' y='0' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.18 0 0 0 -0.03'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    var(--grain-under, none);
+}
+
+/* Tabular numbers always get slashed zeros (Katagami's `zero` feature), so 0 and O never get mixed
+   up in amounts, dates and references. Tailwind composes font-variant-numeric from these
+   variables, so `tabular-nums` alone is enough; no need to add `slashed-zero` per element. */
+/* Card edge from the Figma home: a 0.5 px hairline (1 device pixel on 2x screens; Chrome draws it as
+   1 px at 1x). Pair with a border colour, e.g. `border-hairline border-neutral-200`. */
+@utility border-hairline {
+  border-width: 0.5px;
+}
+
+@layer utilities {
+  .tabular-nums {
+    --tw-slashed-zero: slashed-zero;
+    /* Digits use --tracking-numeric instead of the size's negative UI spacing. */
+    --tw-tracking: var(--tracking-numeric);
+    letter-spacing: var(--tracking-numeric);
+  }
+  /* Exempt from the negative UI spacing: monospace (addresses, signatures) needs its fixed
+     spacing to stay readable, and the condensed display face has its own value. Setting
+     --tw-tracking wins over the text-* default regardless of class order. */
+  .font-mono {
+    --tw-tracking: var(--tracking-mono);
+    letter-spacing: var(--tracking-mono);
+  }
+  .font-display {
+    --tw-tracking: var(--tracking-display);
+    letter-spacing: var(--tracking-display);
+  }
+}
+
+/* The till's Custom item tile: a still dot grid with a soft band of ink sweeping through it.
+   The dots never move (colour only); a hovered tile (`group`) sweeps lime. Static under reduced motion. */
+.dot-sweep {
+  -webkit-mask: radial-gradient(circle, #000 1px, transparent 1.2px) 0 0 / 10px 10px;
+  mask: radial-gradient(circle, #000 1px, transparent 1.2px) 0 0 / 10px 10px;
+  --dot-band: var(--color-neutral-500);
+  background:
+    linear-gradient(
+      115deg,
+      var(--color-neutral-300) 35%,
+      var(--dot-band) 50%,
+      var(--color-neutral-300) 65%
+    )
+    0 0 / 300% 100%;
+  animation: dot-sweep 4.5s ease-in-out infinite;
+}
+.group:hover .dot-sweep {
+  --dot-band: var(--color-brand-700);
+}
+@keyframes dot-sweep {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dot-sweep {
+    animation: none;
+    background: var(--color-neutral-300);
+  }
+}
+
+/* Bottom sheets and dialogs sit on top of the on-screen keyboard and fit in what's left of the
+   screen while it's up (lib/keyboard-inset.ts sets the variables; iOS only, Android resizes the
+   page itself). Unlayered, so it wins over the panels' Tailwind max-height utilities. */
+html[data-keyboard] .keyboard-aware {
+  bottom: var(--keyboard-inset, 0px);
+  max-height: calc(var(--visual-height, 100dvh) - 0.5rem);
+  padding-bottom: 0;
+}
+
+/* iOS Safari zooms the page when a focused field's text is under 16px and stays zoomed, which
+   then clips fixed overlays like Privy's signing sheet. Unlayered, so it beats text-sm utilities. */
+input,
+select,
+textarea {
+  font-size: max(16px, 1em);
+}
+
+/* ---------- shadcn/ui bridge ----------
+   shadcn components read semantic variables (bg-primary, text-muted-foreground, border-border…).
+   They map onto our tokens here, so a generated component already looks like ours: lime primary
+   with ink text, ink focus ring, neutral hairlines, rose for destructive. Deliberately NOT mapped:
+   fonts (Katagami stays), radii (components use rounded-control / rounded-card directly) and
+   charts (our --color-chart-* tokens stay). No dark theme: the app is light only. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+}
+
+:root {
+  --background: #fff;
+  --foreground: var(--color-ink);
+  --card: #fff;
+  --card-foreground: var(--color-ink);
+  --popover: #fff;
+  --popover-foreground: var(--color-ink);
+  --primary: var(--color-brand-400);
+  --primary-foreground: var(--color-ink);
+  --secondary: var(--color-neutral-100);
+  --secondary-foreground: var(--color-ink);
+  --muted: var(--color-neutral-100);
+  --muted-foreground: var(--color-neutral-500);
+  --accent: var(--color-neutral-50);
+  --accent-foreground: var(--color-ink);
+  --destructive: var(--color-danger-600);
+  --border: var(--color-neutral-200);
+  --input: var(--color-neutral-300);
+  --ring: var(--color-ink);
+  /* Sidebar: white rail on the grain page, hover neutral-100. The active item is lime (set in
+     shadcn/sidebar.tsx), so it reads like the old pill tabs. */
+  --sidebar: #fff;
+  --sidebar-foreground: var(--color-neutral-600);
+  --sidebar-accent: var(--color-neutral-100);
+  --sidebar-accent-foreground: var(--color-ink);
+  --sidebar-border: var(--color-neutral-200);
+}
+
+/* shadcn components draw `border` without a colour and expect the neutral hairline colour. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+}

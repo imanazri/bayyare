@@ -1,0 +1,34 @@
+table:
+  name: sales
+  schema: app
+configuration:
+  column_config: {}
+  custom_column_names: {}
+  custom_name: sales
+  custom_root_fields: {}
+object_relationships:
+  - name: owner
+    using:
+      foreign_key_constraint_on: owner_user_id
+array_relationships:
+  - name: items
+    using:
+      foreign_key_constraint_on:
+        column: sale_id
+        table:
+          name: sale_items
+          schema: app
+  - name: requests
+    using:
+      foreign_key_constraint_on:
+        column: sale_id
+        table:
+          name: payment_requests
+          schema: app
+  - name: payments
+    using:
+      foreign_key_constraint_on:
+        column: sale_id
+        table:
+          name: payments
+          schema: app

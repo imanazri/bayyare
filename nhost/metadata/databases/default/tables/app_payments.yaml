@@ -1,0 +1,15 @@
+table:
+  name: payments
+  schema: app
+configuration:
+  column_config: {}
+  custom_column_names: {}
+  custom_name: payments
+  custom_root_fields: {}
+object_relationships:
+  - name: sale
+    using:
+      foreign_key_constraint_on: sale_id
+  - name: request
+    using:
+      foreign_key_constraint_on: request_id

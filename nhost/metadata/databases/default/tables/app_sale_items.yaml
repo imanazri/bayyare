@@ -1,0 +1,15 @@
+table:
+  name: sale_items
+  schema: app
+configuration:
+  column_config: {}
+  custom_column_names: {}
+  custom_name: sale_items
+  custom_root_fields: {}
+object_relationships:
+  - name: sale
+    using:
+      foreign_key_constraint_on: sale_id
+  - name: product
+    using:
+      foreign_key_constraint_on: product_id

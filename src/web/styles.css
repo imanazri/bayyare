@@ -359,6 +359,20 @@ body {
   }
 }
 
+/* Hero backdrop idlers (HeroBackdrop): step a flip-book strip one frame at a time, left by its own
+   width over the loop. The user asked for this motion (2026-12-15); none under reduced motion, which
+   leaves the first frame (the rest pose). */
+@media (prefers-reduced-motion: no-preference) {
+  .backdrop-idle {
+    animation: backdrop-idle var(--idle-t) steps(var(--idle-n)) var(--idle-delay) infinite;
+  }
+}
+@keyframes backdrop-idle {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
 /* Bottom sheets and dialogs sit on top of the on-screen keyboard and fit in what's left of the
    screen while it's up (lib/keyboard-inset.ts sets the variables; iOS only, Android resizes the
    page itself). Unlayered, so it wins over the panels' Tailwind max-height utilities. */

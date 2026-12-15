@@ -30,7 +30,7 @@ The stack: Privy for login and embedded Solana wallets, CoinGecko for prices, So
 | Regenerate `Env` types | `bun run cf-typegen` (run after any `wrangler.jsonc` change; needs Node ≥ 22.12, otherwise `bunx --bun wrangler types`) |
 | Devnet test MYRC | `bun run devnet:token create` / `bun run devnet:token mint <mint> <wallet> <amount>` (local only) |
 | Landing screenshots | `bun run capture:screens [tablet\|phone\|features]` (local only; needs `bun run dev`; writes `public/landing/screens/*.jpg` and `public/landing/features/*.jpg`) |
-| Hero backdrop | `bun run render:backdrop` (local only; renders `scripts/hero-backdrop/scene.ts` to `public/landing/backdrop/{tablet,phone}.webp`; re-measure the stage row in `HeroBackdrop.tsx` if its frames change) |
+| Hero backdrop | `bun run render:backdrop` (local only; renders `scripts/hero-backdrop/scene.ts` to `public/landing/backdrop/{tablet,phone}.webp`, the idling shoppers' flip-book strips to `public/landing/backdrop/idle/` and where they sit to `src/web/features/landing/hero-backdrop-crowd.ts` (generated); takes about a minute; re-measure the stage row in `HeroBackdrop.tsx` if its frames change) |
 | Devnet swap pools | `bun run devnet:swap create [usdcPerPool] [SYMBOL…]` / `status` / `sync` / `fund <SYMBOL\|all> <usdc>` / `mint <SYMBOL> <wallet> <amount>` (local only; lookalike tokens + Orca pools) |
 
 Before reporting a task as done, run `check`, `typecheck`, `test` and `build`, and report the results as they are.
@@ -129,7 +129,7 @@ Use **Devnet only**. UI labels say "Solana" (decisions.md, 2026-12-10). Name Dev
 - Tests sit next to the code as `*.test.ts` and run in workerd. Pure `shared/` logic needs unit tests (money math and token conversions especially). Routes get integration tests via `exports.default.fetch`. Mock outbound `fetch`; never hit real providers in tests.
 - UI: tablet-first, in landscape and portrait. A fixed left rail (`AppSidebar`; a drawer below 768 px) and big tappable cards: the till is a product-tile grid beside a full-height cart. Touch targets ≥ 44 px (rail and till tiles 64 px or more), every data view has loading, empty and error/retry states, and everything is keyboard accessible. Always show the **actual asset amount (USDC, SOL or MYRC) and the network** next to any fiat value, and mark fiat values as indicative (≈). Never imply the app holds fiat balances or the merchant's funds.
 - **No filler copy and no card inside a card** (user rule). Labels are as short as they can be and still be clear. Sections inside a card or a modal are split by hairlines or spacing, never by another card.
-- Motion animates colour and ink only. Shapes stay still: no bobbing or heaving (user feedback).
+- Motion animates colour and ink only. Shapes stay still: no bobbing or heaving (user feedback). The one exception is the landing hero backdrop's idling shoppers (user request, decisions.md 2026-12-15).
 - UI kit: shadcn/ui on Radix, restyled to our tokens (see `src/web/components/ui/README.md`). Pages use the PascalCase wrappers in `components/ui`; merge classes with `cn` from `@web/lib/utils`. No lucide: icons come from `icons.tsx`.
 - Reuse the commerce building blocks (`features/commerce/format.ts` and `queries.ts`, `SaleStatusBadge`, `TableCard`, `StatCard`) across pages.
 - Keep dependencies lean. Ask before adding anything heavy or anything that duplicates an existing dep.

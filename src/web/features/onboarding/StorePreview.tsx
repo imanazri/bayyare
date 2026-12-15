@@ -68,12 +68,7 @@ export function StorePreview({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center gap-4">
-        <StoreIconTile
-          icon={store.icon}
-          name={store.name || "S"}
-          className={embedded ? "size-14 bg-neutral-100" : "size-16 bg-white shadow-card"}
-          emojiClassName={embedded ? "text-2xl" : "text-3xl"}
-        />
+        <StoreIconTile icon={store.icon} className={embedded ? "size-14" : "size-16 shadow-card"} />
         <div className="flex min-w-0 flex-col gap-0.5">
           <p
             className={cn(

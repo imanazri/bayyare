@@ -58,7 +58,7 @@ export const FEATURES = [
 
 /**
  * A coin on the landing. `logo` is the project's own logo (public/tokens/logos, from CoinGecko);
- * null for the local-stablecoin group, which the page draws as a generic currency mark.
+ * null for the local-stablecoin group, which the page draws as a coin icon.
  */
 export type Coin = { symbol: string; name: string; logo: string | null; local?: boolean };
 

@@ -103,18 +103,23 @@ describe("/api/profile", () => {
         update_app_users_by_pk: profileRow(variables.set as Record<string, unknown>),
       }),
     });
-    const res = await call("PATCH", { storeIcon: "☕", acceptSwapTokens: false });
+    const res = await call("PATCH", { storeIcon: "loops-3", acceptSwapTokens: false });
     expect(res.status).toBe(200);
     expect(h.calls.find((c) => c.op === "UpdateProfile")?.variables.set).toEqual({
-      store_icon: "☕",
+      store_icon: "loops-3",
       accept_swap_tokens: false,
     });
-    expect(await res.json()).toMatchObject({ storeIcon: "☕", acceptSwapTokens: false });
+    expect(await res.json()).toMatchObject({ storeIcon: "loops-3", acceptSwapTokens: false });
+  });
+
+  it("reads an icon saved before the patterns (an emoji) as none", async () => {
+    h.hasura({ GetAppUser: () => ({ app_users_by_pk: profileRow({ store_icon: "☕" }) }) });
+    expect(await (await call("GET")).json()).toMatchObject({ storeIcon: null });
   });
 
   it("only takes icons from the list", async () => {
     h.hasura({});
-    for (const storeIcon of ["x", "<b>", "☕☕", "💀"]) {
+    for (const storeIcon of ["x", "<b>", "☕", "loops-999"]) {
       expect((await call("PATCH", { storeIcon })).status).toBe(400);
     }
     expect(h.calls.some((c) => c.op === "UpdateProfile")).toBe(false);

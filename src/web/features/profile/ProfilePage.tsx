@@ -13,7 +13,6 @@ import { errorMessage, issuesToFieldErrors } from "@web/components/ui/form-error
 import { currencyName } from "@web/components/ui/format";
 import { CheckCircleIcon, EditIcon, ExitIcon, ExternalIcon } from "@web/components/ui/icons";
 import { ErrorState, LoadingState } from "@web/components/ui/States";
-import { UserAvatar } from "@web/components/ui/UserAvatar";
 import { useMe } from "@web/features/home/useMe";
 import {
   EXPLORER_LOGO,
@@ -75,22 +74,12 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
 
 /** The business name shown on QR payment requests, and the currency prices and reports use. */
 function You({ profile }: { profile: ProfileDto }) {
-  const me = useMe();
   const [editing, setEditing] = useState(false);
   if (editing) return <ProfileForm profile={profile} onDone={() => setEditing(false)} />;
   return (
     <Section>
       <div className="flex items-center gap-3">
-        {profile.storeIcon ? (
-          <StoreIconTile
-            icon={profile.storeIcon}
-            name={profile.businessName ?? ""}
-            className="size-12"
-            emojiClassName="text-2xl"
-          />
-        ) : (
-          <UserAvatar seed={me.data?.privyUserId ?? null} className="size-12" />
-        )}
+        <StoreIconTile icon={profile.storeIcon} className="size-12" />
         <div className="flex min-w-0 flex-1 flex-col">
           <p className="font-semibold [overflow-wrap:anywhere]">
             {profile.businessName || <span className="text-neutral-500">No name yet</span>}

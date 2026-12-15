@@ -618,6 +618,22 @@ describe("settlement sync", () => {
   });
 });
 
+describe("next sale number", () => {
+  it("is one past the merchant's own highest sale number", async () => {
+    h.hasura({ ...merchant(), LastSaleSeq: () => ({ sales: [{ seq: 42 }] }) });
+    const res = await call("/next-number");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(await res.json()).toEqual({ number: "S-0043" });
+    expect(h.calls.find((c) => c.op === "LastSaleSeq")?.variables.owner).toBe(h.userId(DID));
+  });
+
+  it("starts at S-0001", async () => {
+    h.hasura({ ...merchant(), LastSaleSeq: () => ({ sales: [] }) });
+    expect(await (await call("/next-number")).json()).toEqual({ number: "S-0001" });
+  });
+});
+
 describe("void", () => {
   it("can't void a sale paid on Solana", async () => {
     h.hasura({

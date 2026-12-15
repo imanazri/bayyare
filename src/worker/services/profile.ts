@@ -1,7 +1,9 @@
 // Profile: the merchant's business name, icon, base currency, country, store tax and whether
 // customers may pay with other Solana coins. The wallet and email are Privy's copies, read-only here.
+
 import { formatTaxRate, type TaxRule } from "@shared/money/tax";
 import type { ProfileDto, updateProfileInput } from "@shared/schemas/profile";
+import { knownStoreIcon } from "@shared/store-icons";
 import type { z } from "zod";
 import { type AppUser, getAppUserById, updateProfile } from "../adapters/nhost/app-users";
 import type { NhostClient } from "../adapters/nhost/client";
@@ -22,7 +24,7 @@ export function toProfileDto(u: AppUser): ProfileDto {
       inclusive: u.taxInclusive,
       registrationNo: u.taxRegistrationNo,
     },
-    storeIcon: u.storeIcon,
+    storeIcon: knownStoreIcon(u.storeIcon),
     acceptSwapTokens: u.acceptSwapTokens,
     walletAddress: u.walletAddress,
     email: u.email,

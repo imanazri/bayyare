@@ -16,6 +16,7 @@ import { AppError } from "../middleware/errors";
 import { marketDepsFromEnv } from "../services/market";
 import {
   createProduct,
+  deleteProduct,
   getImages,
   getProductDto,
   listProducts,
@@ -59,6 +60,11 @@ export const products = new Hono<AppEnv>()
     return c.json(
       await updateProduct(deps, c.var.user, c.req.valid("param").id, c.req.valid("json")),
     );
+  })
+  .delete("/:id", validate("param", idParam), async (c) => {
+    const deps = productDepsFromEnv(c.env, c.var.db, marketDepsFromEnv(c.env));
+    await deleteProduct(deps, c.var.user, c.req.valid("param").id);
+    return c.body(null, 204);
   })
   .put(
     "/:id/image",

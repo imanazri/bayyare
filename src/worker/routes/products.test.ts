@@ -228,6 +228,23 @@ describe("/api/products", () => {
     expect((await call(`/${PRODUCT_ID}`, "PATCH", { name: "Mine now" })).status).toBe(404);
   });
 
+  it("deletes the caller's product, owner from the session", async () => {
+    h.hasura({ DeleteProduct: () => ({ delete_products: { affected_rows: 1 } }) });
+    const res = await call(`/${PRODUCT_ID}`, "DELETE");
+    expect(res.status).toBe(204);
+    expect(h.calls.find((c) => c.op === "DeleteProduct")?.variables).toEqual({
+      id: PRODUCT_ID,
+      owner: h.userId("did:privy:alice"),
+    });
+  });
+
+  it("404s deleting another merchant's product", async () => {
+    h.hasura({ DeleteProduct: () => ({ delete_products: { affected_rows: 0 } }) });
+    const res = await call(`/${PRODUCT_ID}`, "DELETE");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toMatchObject({ error: { code: "not_found" } });
+  });
+
   describe("photos", () => {
     const jpeg = `data:image/jpeg;base64,${btoa(String.fromCharCode(0xff, 0xd8, 0xff, 0xe0, ...Array(20).fill(0)))}`;
 

@@ -13,13 +13,14 @@ const LOOPS = new Style(loops);
  * the SVG as a data URI plus its seeded background colour (one of Loops' twelve dark 700-shades,
  * all ≥ 4.5:1 against white). Rendered locally; the seed never leaves the browser. Animated with
  * DiceBear's CSS keyframes inside the SVG unless the user prefers reduced motion (the SVG's own
- * media query isn't reliable inside an `<img>`, so we render a still SVG instead).
+ * media query isn't reliable inside an `<img>`, so we render a still SVG instead). `animate: false`
+ * always renders it still.
  */
 export function useLoopsArt(
   seed: string | null,
-  { round = false }: { round?: boolean } = {},
+  { round = false, animate = true }: { round?: boolean; animate?: boolean } = {},
 ): { src: string; color: string } | null {
-  const still = useReducedMotion();
+  const still = useReducedMotion() || !animate;
   return useMemo(() => {
     if (!seed) return null;
     const avatar = new Avatar(LOOPS, { seed, borderRadius: round ? 50 : 0, animation: !still });

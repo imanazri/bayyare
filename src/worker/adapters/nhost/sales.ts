@@ -319,6 +319,16 @@ export async function getSale(
   return row ? toSale(row) : null;
 }
 
+const LAST_SEQ = `query LastSaleSeq($owner: uuid!) {
+  sales(where: { owner_user_id: { _eq: $owner } }, order_by: { seq: desc }, limit: 1) { seq }
+}`;
+
+/** The merchant's highest sale number so far (0 before the first sale). */
+export async function lastSaleSeq(db: NhostClient, ownerUserId: string): Promise<number> {
+  const data = await db.request<{ sales: { seq: number }[] }>(LAST_SEQ, { owner: ownerUserId });
+  return data.sales[0]?.seq ?? 0;
+}
+
 export type SaleListRecord = {
   id: string;
   seq: number;

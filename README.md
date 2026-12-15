@@ -43,12 +43,12 @@ You need [bun](https://bun.sh) ≥ 1.3 and keys for Privy, CoinGecko (Demo or Pr
 
 ```sh
 bun install
-cp .env.example .env              # public: VITE_PRIVY_APP_ID, VITE_SOLANA_NETWORK
-cp .dev.vars.example .dev.vars    # Worker secrets (gitignored)
+# create .env and .dev.vars (both gitignored) with the keys below
 bun run dev                       # http://localhost:5173
 ```
 
-- `.env.example` lists every key, with no values. Secrets go only in `.dev.vars`.
+- **`.env`** (public, inlined into the browser bundle): `VITE_PRIVY_APP_ID`, `VITE_SOLANA_NETWORK=devnet`. A production build fails without `VITE_PRIVY_APP_ID`.
+- **`.dev.vars`** (Worker secrets, never in the bundle): `NHOST_GRAPHQL_URL`, `NHOST_ADMIN_SECRET`, `COINGECKO_API_KEY`, `PRIVY_APP_ID`, `PRIVY_APP_SECRET`, `SOLANA_RPC_URL` (e.g. `https://api.devnet.solana.com`), `CRON_SECRET`; optional `JUPITER_API_KEY`; `DEVNET_TOKEN_AUTHORITY_SECRET` for the local Devnet scripts only (never deployed).
 - **Database:** apply `nhost/migrations/default/` in order (see `.claude/skills/nhost-schema-change`).
 - **Demo data:** add `?data=demo` to any page in dev.
 - **Checks:** `bun run check`, `typecheck`, `test` and `build`.

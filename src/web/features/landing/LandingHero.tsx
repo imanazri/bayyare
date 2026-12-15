@@ -158,7 +158,8 @@ export function LandingHero() {
       aria-labelledby="hero-title"
       className="relative flex flex-col overflow-hidden bg-[#b1aca4]"
     >
-      <header className="relative z-30 flex items-center justify-between gap-4 px-5 pt-5 lg:px-[8.3%]">
+      {/* A soft white fade behind the nav lifts it off the backdrop. */}
+      <header className="relative z-30 flex items-center justify-between gap-4 px-5 pt-5 before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-bottom-16 before:-z-10 before:bg-linear-to-b before:from-white/70 before:via-white/30 before:to-transparent lg:px-[8.3%]">
         <Logo />
         <div className="flex items-center gap-2">
           <button

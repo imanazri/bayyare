@@ -283,3 +283,23 @@ export async function getProductImages(
   });
   return data.products.flatMap((r) => (r.image_data ? [{ id: r.id, data: r.image_data }] : []));
 }
+
+const DELETE = `mutation DeleteProduct($id: uuid!, $owner: uuid!) {
+  delete_products(where: { id: { _eq: $id }, owner_user_id: { _eq: $owner } }) { affected_rows }
+}`;
+
+/**
+ * Deletes the owner's product. Its sale lines keep their name, SKU and price; the database nulls
+ * their `product_id` (on delete set null). false when it doesn't exist or isn't the owner's.
+ */
+export async function deleteProduct(
+  db: NhostClient,
+  ownerUserId: string,
+  id: string,
+): Promise<boolean> {
+  const data = await db.request<{ delete_products: { affected_rows: number } }>(DELETE, {
+    id,
+    owner: ownerUserId,
+  });
+  return data.delete_products.affected_rows > 0;
+}

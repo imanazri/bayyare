@@ -1,3 +1,4 @@
+import { cn } from "@web/lib/utils";
 import { CoinLogo } from "./CoinLogo";
 import { COPY, type Coin, SETTLE_COINS, SWAP_COINS } from "./content";
 
@@ -47,7 +48,9 @@ function CoinGroup({
   className?: string;
 }) {
   return (
-    <div className={className}>
+    // Side by side, the groups share the parent's rows (subgrid) so both coin rows start level
+    // even when one note wraps to two lines.
+    <div className={cn("lg:row-span-3 lg:grid lg:grid-rows-subgrid", className)}>
       <h4 className="font-semibold text-xl tracking-[-0.03em]">{title}</h4>
       <p className="mt-1 max-w-md text-neutral-600 text-sm">{note}</p>
       <ul className="mt-8 flex flex-wrap gap-x-3 gap-y-8 sm:gap-x-6 lg:gap-x-2 xl:gap-x-3">

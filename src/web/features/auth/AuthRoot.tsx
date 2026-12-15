@@ -1,7 +1,7 @@
 import { devDataMode } from "@web/dev/mode";
 import { AppRoutes, LandingPage, PrivyRoot } from "@web/pages";
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation } from "react-router";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { type Auth, AuthContext, type AuthStatus } from "./auth-context";
 import { FullPageLoading } from "./FullPageLoading";
 import { mightBeSignedIn } from "./session-hint";
@@ -67,6 +67,15 @@ export function AuthRoot() {
   // Before Privy has started, trust the stored-session hint, so a returning merchant's app (and
   // its data, lib/useApi.ts) doesn't wait for the SDK.
   const signedIn = devBypass || (status.ready ? status.authenticated : returning);
+
+  // Signing out lands on the bare site URL: drop the app path (/sell, /sales/:id…), query and hash.
+  const navigate = useNavigate();
+  const wasAuthenticated = useRef(false);
+  const authenticated = status.ready && status.authenticated;
+  useEffect(() => {
+    if (wasAuthenticated.current && !authenticated) void navigate("/", { replace: true });
+    wasAuthenticated.current = authenticated;
+  }, [authenticated, navigate]);
 
   return (
     <AuthContext value={auth}>

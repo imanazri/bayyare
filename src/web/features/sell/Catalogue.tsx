@@ -2,7 +2,7 @@ import type { ProductDto } from "@shared/schemas/product";
 import { Badge } from "@web/components/ui/Badge";
 import { Callout } from "@web/components/ui/Callout";
 import { errorMessage } from "@web/components/ui/form-errors";
-import { ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "@web/components/ui/icons";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from "@web/components/ui/icons";
 import { SearchField } from "@web/components/ui/ListControls";
 import { ErrorState } from "@web/components/ui/States";
 import { money } from "@web/features/commerce/format";
@@ -320,9 +320,9 @@ function ProductTile({
       {qty > 0 && (
         <span
           aria-hidden="true"
-          className="absolute top-2 right-2 grid h-8 min-w-8 place-items-center rounded-pill bg-brand-400 px-2 font-semibold text-ink text-sm tabular-nums shadow-button-brand"
+          className="absolute top-2 right-2 grid size-8 place-items-center rounded-pill bg-brand-400 text-ink shadow-button-brand"
         >
-          {qty}
+          <CheckIcon size={18} />
         </span>
       )}
       {/* What it is, what it costs, then SKU and stock. */}

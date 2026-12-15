@@ -685,7 +685,7 @@ const profile = (over: Partial<ProfileDto> = {}): ProfileDto => ({
   baseCurrency: "myr",
   country: "MY",
   tax: NO_TAX,
-  storeIcon: "☕",
+  storeIcon: "loops-30",
   acceptSwapTokens: true,
   walletAddress: MY_WALLET,
   email: "you@example.com",
@@ -1159,6 +1159,15 @@ function mutate(
       return structuredClone(p);
     };
   }
+  if (area === "products" && method === "DELETE" && sub && !action) {
+    return () => {
+      const i = d.products.findIndex((x) => x.id === sub);
+      if (i < 0) throw notFound("Product not found");
+      d.products.splice(i, 1);
+      photoStore.delete(sub);
+      return null;
+    };
+  }
   if (area === "products" && method === "PATCH" && sub) {
     return (init) => {
       const p = d.products.find((x) => x.id === sub);
@@ -1365,6 +1374,9 @@ export async function devFixture(mode: Mode, path: string, init: RequestInit): P
       return structuredClone(page(items, url, 50)) satisfies ProductListResponse;
     }
     case "sales": {
+      if (parts[1] === "next-number") {
+        return { number: `S-${String(d.sales.length + 1).padStart(4, "0")}` };
+      }
       if (parts[1]) {
         const s = d.sales.find((x) => x.id === parts[1]);
         if (!s) throw notFound("Sale not found");

@@ -4,9 +4,7 @@
 
 **Live:** https://bayyare.imannazri.com (Solana Devnet, test tokens only)
 
-![A sale on Bayyare: add items with options, show the QR, paid](docs/media/sell-flow.gif)
-
-<sub>A sale at the till: items with options, the Solana Pay QR and the Paid screen. Demo data, recorded from the app's own dev fixtures.</sub>
+![Bayyare: sell anywhere with Bayyare POS](docs/media/hero.jpg)
 
 ## What it does
 

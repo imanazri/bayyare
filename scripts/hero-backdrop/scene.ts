@@ -452,6 +452,60 @@ function popUp() {
       ZB + 0.05,
     );
 
+  // The right wall, in the empty stretch past the rightmost shoppers: a door, then one long window
+  // onto the street at night. Glass is
+  // unlit (night outside: deep blue, a warm street glow low down, two lamps); frames stand proud of
+  // the wall. No R() calls here, so the rest of the seeded scene is unchanged.
+  const RW = X1 - 0.01;
+  const trim = lam({ color: "#8a7558" });
+  const night = tex(32, 32, (g, w, h) => {
+    const sky = g.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, "#1c2232");
+    sky.addColorStop(0.65, "#2c2e38");
+    sky.addColorStop(1, "#6a5440");
+    g.fillStyle = sky;
+    g.fillRect(0, 0, w, h);
+    for (const [lx, ly] of [
+      [0.28, 0.55],
+      [0.78, 0.48],
+    ] as const) {
+      const lamp = g.createRadialGradient(lx * w, ly * h, 0, lx * w, ly * h, w * 0.18);
+      lamp.addColorStop(0, "rgba(255,214,150,0.95)");
+      lamp.addColorStop(1, "rgba(255,214,150,0)");
+      g.fillStyle = lamp;
+      g.fillRect(0, 0, w, h);
+    }
+  });
+  const pane = (z: number, y: number, w: number, h: number) => {
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), bas({ map: night }));
+    glass.rotation.y = -Math.PI / 2;
+    glass.position.set(RW, y, z);
+    scene.add(glass);
+  };
+  /** A frame of four bars on the right wall around (z, y), w wide and h tall. */
+  const frame = (z: number, y: number, w: number, h: number, t = 0.08) => {
+    box(scene, 0.1, h + t, t, trim, X1 - 0.05, y, z - w / 2);
+    box(scene, 0.1, h + t, t, trim, X1 - 0.05, y, z + w / 2);
+    box(scene, 0.1, t, w + t, trim, X1 - 0.05, y + h / 2, z);
+    box(scene, 0.1, t, w + t, trim, X1 - 0.05, y - h / 2, z);
+  };
+  {
+    // one long window, low and wide
+    const [z, w, h, y] = [-1.5, 2.3, 1.1, 1.75];
+    pane(z, y, w, h);
+    frame(z, y, w, h);
+    box(scene, 0.22, 0.05, w + 0.2, lam({ color: "#d8ccb6" }), X1 - 0.11, y - h / 2 - 0.05, z); // sill
+  }
+  const DZ = -3.4;
+  const [dw, dh] = [1.1, 2.3];
+  box(scene, 0.05, dh, dw, lam({ color: "#c2a57e" }), X1 - 0.03, dh / 2, DZ); // door leaf
+  frame(DZ, dh / 2, dw, dh, 0.1);
+  box(scene, 0.04, 0.16, 0.5, lam({ color: "#d9d3c6" }), X1 - 0.12, 1.1, DZ); // push plate
+  box(scene, 0.06, 0.18, 0.4, bas({ color: "#8fd09a" }), X1 - 0.04, dh + 0.3, DZ); // exit sign
+  const exitGlow = new THREE.PointLight("#9fe0a8", 0.35, 2.2);
+  exitGlow.position.set(X1 - 0.4, dh + 0.3, DZ);
+  scene.add(exitGlow);
+
   // clothes racks along the back and the left, a low table of folded tees
   rack(scene, new THREE.Vector3(-7.6, 0, ZB + 0.6), new THREE.Vector3(-1.2, 0, ZB + 0.6));
   rack(scene, new THREE.Vector3(1.4, 0, ZB + 0.6), new THREE.Vector3(7.8, 0, ZB + 0.6));

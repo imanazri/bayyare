@@ -24,7 +24,7 @@
 
 import { cn } from "@web/lib/utils";
 import type { CSSProperties } from "react";
-import { type BackdropIdler, IDLERS } from "./hero-backdrop-crowd";
+import { type BackdropIdler, IDLERS, STILLS } from "./hero-backdrop-crowd";
 
 const HAZE =
   "radial-gradient(ellipse min(46rem, 62%) 46% at 50% 62%, rgb(255 248 236 / 0.8), rgb(255 248 236 / 0.38) 58%, rgb(255 248 236 / 0) 82%)";
@@ -41,14 +41,9 @@ export function HeroBackdrop() {
         className="pointer-events-none absolute top-0 left-1/2 z-0 w-[max(100%,calc(992/448*1024px))] -translate-x-1/2 -translate-y-[60.8%] select-none max-sm:w-[max(100%,390px)] max-sm:-translate-y-[51.2%]"
       >
         <picture>
-          <source
-            media="(max-width: 639px)"
-            srcSet="/landing/backdrop/phone.webp"
-            width={234}
-            height={586}
-          />
+          <source media="(max-width: 639px)" srcSet={STILLS.phone} width={234} height={586} />
           <img
-            src="/landing/backdrop/tablet.webp"
+            src={STILLS.tablet}
             alt=""
             width={992}
             height={415}

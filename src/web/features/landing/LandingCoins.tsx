@@ -57,9 +57,8 @@ function CoinGroup({
             className="flex w-20 flex-col items-center gap-2 text-center lg:w-16 xl:w-20"
           >
             <CoinLogo coin={c} size={56} />
-            <span className="font-semibold text-sm">{c.local ? "Local" : c.symbol}</span>
-            <span className="-mt-2 text-neutral-500 text-xs">
-              {c.local ? "Stablecoins" : c.name}
+            <span className="font-semibold text-sm leading-tight">
+              {c.local ? "Local Stablecoins" : c.symbol}
             </span>
           </li>
         ))}

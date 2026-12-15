@@ -5,8 +5,12 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
-    // SPA: unknown paths fall back to index.html; /api/* always hits the Worker.
-    "not_found_handling": "single-page-application",
+    // /api/* always hits the Worker. Other paths with no matching asset go to the Worker too
+    // (src/worker/spa-fallback.ts): app routes get index.html, missing files an uncached 404.
+    // Not the platform's SPA mode: it answered a missing chunk with index.html, which `_headers`
+    // then cached as immutable, leaving the app blank after a deploy.
+    "binding": "ASSETS",
+    "not_found_handling": "none",
     "run_worker_first": ["/api/*"]
   },
   "observability": { "enabled": true },

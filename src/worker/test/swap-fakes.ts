@@ -110,6 +110,8 @@ export function payRequestRow(
     sale: {
       seq: 42,
       status: sale.status ?? "awaiting_payment",
+      currency: "myr",
+      total: "9.00",
       owner: {
         business_name: sale.business_name === undefined ? "Kedai Kopi" : sale.business_name,
       },

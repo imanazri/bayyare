@@ -115,7 +115,12 @@ export function CartPanel({
     <Card as="section" aria-labelledby="sell-cart-title" className={className}>
       <CardHeader
         titleId="sell-cart-title"
-        title={empty ? "Cart" : `Cart · ${units} ${units === 1 ? "item" : "items"}`}
+        title={
+          <span className="flex items-center gap-2 text-lg">
+            <CartIcon size={20} className="shrink-0" />
+            {empty ? "Cart" : `Cart · ${units} ${units === 1 ? "item" : "items"}`}
+          </span>
+        }
         action={
           !empty && !pendingQr ? (
             <button
@@ -160,7 +165,7 @@ export function CartPanel({
           {!empty && currency && (
             <TaxRows subtotal={subtotal} tax={tax} currency={cart.currency ?? currency} />
           )}
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex items-center justify-between gap-3">
             <span className="text-neutral-600 text-sm">Total</span>
             <span className="font-semibold text-3xl tabular-nums">
               <TextMorph>{shown}</TextMorph>

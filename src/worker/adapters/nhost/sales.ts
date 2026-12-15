@@ -881,13 +881,19 @@ export async function voidSale(
 // ── Solana Pay transaction requests (public /api/pay/:reference) ─────────────────────────────
 
 export type PayRequestRecord = PaymentRequestRecord & {
-  sale: { seq: number; status: SaleStatus; businessName: string | null };
+  sale: {
+    seq: number;
+    status: SaleStatus;
+    currency: string;
+    total: string;
+    businessName: string | null;
+  };
 };
 
 const BY_REFERENCE = `query PayRequestByReference($reference: String!) {
   payment_requests(where: { reference: { _eq: $reference } }, limit: 1) {
     ${REQUEST_FIELDS}
-    sale { seq status owner { business_name } }
+    sale { seq status currency total owner { business_name } }
   }
 }`;
 
@@ -901,7 +907,13 @@ export async function getPayRequestByReference(
   reference: string,
 ): Promise<PayRequestRecord | null> {
   type Row = RequestRow & {
-    sale: { seq: number; status: SaleStatus; owner: { business_name: string | null } | null };
+    sale: {
+      seq: number;
+      status: SaleStatus;
+      currency: string;
+      total: Num;
+      owner: { business_name: string | null } | null;
+    };
   };
   const data = await db.request<{ payment_requests: Row[] }>(BY_REFERENCE, { reference });
   const row = data.payment_requests[0];
@@ -911,6 +923,8 @@ export async function getPayRequestByReference(
     sale: {
       seq: row.sale.seq,
       status: row.sale.status,
+      currency: row.sale.currency,
+      total: String(row.sale.total),
       businessName: row.sale.owner?.business_name ?? null,
     },
   };

@@ -32,6 +32,7 @@ import type { PayRequestRecord } from "../adapters/nhost/sales";
 import type { SolanaRpc } from "../adapters/solana/rpc";
 import { associatedTokenAddress } from "../adapters/solana/transfer";
 import { AppError } from "../middleware/errors";
+import { orderLine } from "./sale-number";
 import type { PayTransaction } from "./swap";
 
 const trimZeros = (v: string) => (v.includes(".") ? v.replace(/0+$/, "").replace(/\.$/, "") : v);
@@ -103,5 +104,6 @@ export async function buildTransferTransaction(
 
   const amount = trimZeros(baseUnitsToDecimalString(req.amountBaseUnits, req.asset));
   const shop = req.sale.businessName?.trim() || "Shop";
-  return { transaction, message: `Pay ${amount} ${PAY_TOKENS[req.asset].symbol} to ${shop}` };
+  const paying = `${amount} ${PAY_TOKENS[req.asset].symbol}`;
+  return { transaction, message: `${orderLine(req.sale)} · pay ${paying} to ${shop}` };
 }

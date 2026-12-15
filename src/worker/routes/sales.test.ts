@@ -265,7 +265,7 @@ describe("Solana QR checkout", () => {
     const body = (await res.json()) as { request: { solanaPayUrl: string } };
     expect(body.request.solanaPayUrl).toMatch(
       new RegExp(
-        `^solana:${MERCHANT_WALLET}\\?amount=2\\.045455&spl-token=${USDC_MINT}&reference=\\w+&label=Kedai%20Kopi&message=Sale%20S-0042$`,
+        `^solana:${MERCHANT_WALLET}\\?amount=2\\.045455&spl-token=${USDC_MINT}&reference=\\w+&label=Kedai%20Kopi&message=Order%20S-0042%20%C2%B7%209\\.00%20MYR$`,
       ),
     );
   });

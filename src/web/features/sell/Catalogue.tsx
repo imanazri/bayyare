@@ -125,7 +125,7 @@ export function Catalogue({
           onChange={onQuery}
           label="Search products"
           placeholder="Search name or SKU"
-          className="min-h-12 min-w-0 flex-1 rounded-card bg-white ring-1 ring-neutral-200 md:max-w-sm"
+          className="min-h-12 min-w-0 flex-1 rounded-card bg-white ring-1 ring-neutral-200"
         />
         {/* Phones: the "New product" tile becomes a small button beside the search. */}
         <Link

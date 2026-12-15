@@ -310,7 +310,10 @@ export function useAnalytics(from: string, to: string) {
     queryKey: ["analytics", from, to],
     queryFn: () => call<AnalyticsResponse>(`/analytics${qs({ from, to })}`),
     placeholderData: (prev) => prev,
-    refetchInterval: 60_000,
+    // Sales made here invalidate it (invalidateSales) and returning to the tab refetches it, so the
+    // timer only catches sales from elsewhere (another device, the cron settling a QR) on a screen
+    // left open. Each refetch pulls both periods' paid sales, so not every minute.
+    refetchInterval: 5 * 60_000,
   });
 }
 

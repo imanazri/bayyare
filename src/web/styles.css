@@ -287,6 +287,15 @@ body {
   letter-spacing: var(--text-base--letter-spacing);
 }
 
+/* Grain for the landing's dark green bands (features, footer): the page grain's tile with light
+   noise instead of grey, about 2–9 % white, so it reads on near-black. Layers over the element's
+   background colour; set `--grain-under` (e.g. a gradient) to put an image beneath it. */
+@utility grain-dark {
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g' x='0' y='0' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0.18 0 0 0 -0.03'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E"),
+    var(--grain-under, none);
+}
+
 /* Tabular numbers always get slashed zeros (Katagami's `zero` feature), so 0 and O never get mixed
    up in amounts, dates and references. Tailwind composes font-variant-numeric from these
    variables, so `tabular-nums` alone is enough; no need to add `slashed-zero` per element. */

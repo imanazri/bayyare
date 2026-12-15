@@ -21,6 +21,7 @@ import {
 } from "@web/features/commerce/format";
 import { useSale, useVoidSale } from "@web/features/commerce/queries";
 import { TaxRows } from "@web/features/commerce/TaxRows";
+import { EXPLORER_LOGO, EXPLORER_NAME, explorerUrl, useExplorer } from "@web/lib/explorer";
 import type { ReactNode } from "react";
 import { useParams } from "react-router";
 
@@ -187,6 +188,7 @@ function SaleDetails({ sale: s }: { sale: SaleDto }) {
 }
 
 function Payment({ payment: p }: { payment: PaymentDto }) {
+  const explorer = useExplorer();
   return (
     <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
       <DetailItem label="Amount">
@@ -226,11 +228,18 @@ function Payment({ payment: p }: { payment: PaymentDto }) {
       </DetailItem>
       <DetailItem label="Transaction" wide>
         <a
-          href={p.explorerUrl}
+          href={explorerUrl(explorer, "tx", p.signature)}
           target="_blank"
           rel="noreferrer"
-          className="relative inline-flex items-center gap-1 font-mono underline underline-offset-2 before:absolute before:-inset-y-3 before:inset-x-0 before:content-[''] focus-visible:outline-2 focus-visible:outline-ink"
+          className="relative inline-flex items-center gap-1.5 font-mono underline underline-offset-2 before:absolute before:-inset-y-3 before:inset-x-0 before:content-[''] focus-visible:outline-2 focus-visible:outline-ink"
         >
+          <img
+            src={EXPLORER_LOGO[explorer]}
+            alt={EXPLORER_NAME[explorer]}
+            width={16}
+            height={16}
+            className="size-4 shrink-0 rounded-[3px]"
+          />
           {shortenMiddle(p.signature, 6)}
           <ExternalIcon size={16} className="shrink-0" />
           <span className="sr-only"> (opens in a new tab)</span>

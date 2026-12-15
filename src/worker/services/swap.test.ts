@@ -124,7 +124,13 @@ const request = (): PayRequestRecord => ({
     priceUsd: "0.5",
     priceAt: new Date().toISOString(),
   },
-  sale: { seq: 42, status: "awaiting_payment", businessName: "Kedai Kopi" },
+  sale: {
+    seq: 42,
+    status: "awaiting_payment",
+    currency: "myr",
+    total: "9.00",
+    businessName: "Kedai Kopi",
+  },
 });
 
 describe("payWithEstimate", () => {
@@ -182,7 +188,9 @@ describe("buildPayTransaction via Jupiter (Mainnet)", () => {
       taker: CUSTOMER,
       slippageBps: 100,
     });
-    expect(out.message).toBe("Pay 4.152689 JUP → 2.045455 USDC to Kedai Kopi");
+    expect(out.message).toBe(
+      "Order S-0042 · 9.00 MYR · pay 4.152689 JUP → 2.045455 USDC to Kedai Kopi",
+    );
 
     const tx = decodePayTransaction(out.transaction);
     expect(tx.signers).toEqual([CUSTOMER]);
@@ -208,7 +216,7 @@ describe("buildPayTransaction via Jupiter (Mainnet)", () => {
     expect(calls).toHaveLength(2);
     // 4152689 × 2045455 / 2000000 × 1.002 = 4255563.37… → 4255564
     expect(calls[1]?.amount).toBe(4_255_564n);
-    expect(out.message).toMatch(/^Pay 4\.255 JUP/);
+    expect(out.message).toMatch(/ · pay 4\.255 JUP/);
   });
 
   it("gives up when the second build is still short", async () => {

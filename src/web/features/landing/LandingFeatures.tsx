@@ -27,7 +27,7 @@ export function LandingFeatures() {
       id="features"
       ref={root}
       aria-labelledby="features-title"
-      className="bg-[#021609] px-5 py-24 text-white lg:px-[8.3%] lg:py-32"
+      className="grain-dark bg-[#021609] px-5 py-24 text-white lg:px-[8.3%] lg:py-32"
     >
       <h2
         id="features-title"

@@ -2,7 +2,7 @@ import { CLIENT_NETWORK } from "@web/components/ui/network";
 import { useSyncExternalStore } from "react";
 import { explorerUrl as buildExplorerUrl, type Explorer } from "./explorer-url";
 
-export { EXPLORER_NAME, EXPLORERS, type Explorer } from "./explorer-url";
+export { EXPLORER_LOGO, EXPLORER_NAME, EXPLORERS, type Explorer } from "./explorer-url";
 
 // Which block explorer "View on Explorer" links open: a per-device display preference (Profile &
 // settings → Settings → Advanced), Solana's official explorer until the user picks another. Links

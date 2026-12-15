@@ -1,5 +1,9 @@
 // Static Three.js café. Render only on resize, asset load, a change to the till's screen, and
-// during the short cross-fade between screens.
+// during the short cross-fade between screens. Because nothing redraws on its own, it also renders
+// again when the canvas scrolls back into view and when the tab comes back. A lost WebGL context is
+// reported (`onLost`) rather than patched up in place: three.js re-uploads plain textures on
+// restore, but the PMREM environment is a render target that comes back empty (the aluminium turns
+// black), and a context that's never restored stays blank. `scene-host.ts` builds a fresh scene.
 import {
   CanvasTexture,
   CircleGeometry,
@@ -16,14 +20,12 @@ import {
   OrthographicCamera,
   PCFShadowMap,
   PMREMGenerator,
-  Raycaster,
   RepeatWrapping,
   Scene,
   Shape,
   ShapeGeometry,
   SRGBColorSpace,
   TextureLoader,
-  Vector2,
   WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
@@ -34,13 +36,12 @@ import { makeSolanaSticker, STICKER } from "./solana-sticker";
 import { makeStallProps, mulberry32 } from "./stall-props";
 import {
   drawScreen,
-  hitAreas,
   loadScreenAssets,
   SCREEN,
   type ScreenAssets,
   type ScreenView,
 } from "./tablet-screens";
-import type { ScreenName, TillAction } from "./till";
+import type { ScreenName } from "./till";
 
 export type Rect = { x: number; y: number; w: number; h: number };
 /**
@@ -50,6 +51,15 @@ export type Rect = { x: number; y: number; w: number; h: number };
 export type ScreenMode = "demo" | "till";
 export type SceneView = Omit<ScreenView, "assets" | "device"> & { mode: ScreenMode };
 
+export type SceneHooks = {
+  /** The first frame is on the canvas. */
+  onReady?: () => void;
+  /** A frame was drawn (several per cross-fade). */
+  onFrame?: () => void;
+  /** The WebGL context was lost: this scene won't draw again. */
+  onLost?: () => void;
+};
+
 export type TabletScene = {
   /**
    * Size the canvas (CSS px) and fit the device and its stand within `stageHeight`. Returns the
@@ -58,11 +68,10 @@ export type TabletScene = {
   resize: (w: number, h: number, stageHeight: number) => Rect;
   /** A new screen or mode cross-fades in; a change on the same screen redraws in place. */
   setView: (view: SceneView) => void;
-  /**
-   * The till action under a point given in canvas CSS px, if any. In demo mode any tap on the
-   * screen is "wake": it hands the screen to the visitor instead of acting.
-   */
-  hit: (x: number, y: number) => TillAction | "wake" | null;
+  /** Draw the current frame again. */
+  redraw: () => void;
+  /** Copy the current frame into `into` (resized to match). False if there's nothing to copy. */
+  snapshot: (into: HTMLCanvasElement) => boolean;
   dispose: () => void;
 };
 
@@ -179,6 +188,7 @@ function productPhotos(
 export function createTabletScene(
   canvas: HTMLCanvasElement,
   initial: SceneView & { device: ScreenView["device"] },
+  hooks: SceneHooks = {},
 ): TabletScene {
   const device = initial.device;
   const dev = DEVICE[device];
@@ -393,26 +403,43 @@ export function createTabletScene(
   const top = dev.y * Math.cos(pitch) + (dev.h / 2) * Math.cos(pitch + unit.rotation.x);
   const bottom = -(depth / 2 + 0.01) * Math.sin(pitch);
   // Compile every shader before the first frame without blocking the page (parallel shader
-  // compile where the browser has it); until then a render is a no-op.
+  // compile where the browser has it); until then a render is a no-op. compileAsync never settles
+  // if the context is lost mid-compile (the completion status reads null forever), so a timer also
+  // ends the wait: the first render then compiles whatever is left.
   let size = { w: 0, h: 0, stageHeight: 0 };
   let compiled = false;
+  let ready = false;
+  const gl = renderer.getContext();
+  const live = () => !disposed && !gl.isContextLost();
   function render() {
-    if (compiled && !disposed) renderer.render(scene, camera);
+    if (!compiled || !live()) return;
+    renderer.render(scene, camera);
+    if (!size.w) return;
+    if (!ready) {
+      ready = true;
+      hooks.onReady?.();
+    }
+    hooks.onFrame?.();
   }
-  renderer
-    .compileAsync(scene, camera)
-    .catch(() => {})
-    .finally(() => {
-      compiled = true;
-      render();
-    });
+  const compileDone = () => {
+    window.clearTimeout(compileTimer);
+    if (compiled) return;
+    compiled = true;
+    render();
+  };
+  const compileTimer = window.setTimeout(compileDone, 2500);
+  renderer.compileAsync(scene, camera).then(compileDone, compileDone);
   function ensurePhotos() {
     if (assets.photos || disposed) return;
     assets = {
       ...assets,
       photos: productPhotos(renderer, scene.environment, [key, rim], products),
     };
-    if (size.w) renderer.setSize(size.w, size.h, false);
+    // Resizing back clears the canvas: draw the scene again.
+    if (size.w) {
+      renderer.setSize(size.w, size.h, false);
+      render();
+    }
   }
   // Photos of the real Sell screens, zoomed in (scripts/capture-landing-screens.ts), each stamped
   // "Example". Until they load, the demo shows the drawn screens.
@@ -485,10 +512,24 @@ export function createTabletScene(
     show(false);
   });
 
+  // Redraw when the canvas scrolls back into view or the tab comes back: browsers may drop an
+  // idle canvas's pixels to save GPU memory, and nothing here redraws on its own.
+  const onView = new IntersectionObserver((entries) => {
+    if (entries.some((e) => e.isIntersecting)) render();
+  });
+  onView.observe(canvas);
+  const onVisible = () => {
+    if (document.visibilityState === "visible") render();
+  };
+  document.addEventListener("visibilitychange", onVisible);
+  const onLost = () => {
+    cancelAnimationFrame(fadeFrame);
+    if (!disposed) hooks.onLost?.();
+  };
+  canvas.addEventListener("webglcontextlost", onLost);
+
   let photosQueued = false;
   let deviceBox: Rect = { x: 0, y: 0, w: 0, h: 0 };
-  const raycaster = new Raycaster();
-  const ndc = new Vector2();
 
   return {
     resize(w, h, stageHeight) {
@@ -566,25 +607,35 @@ export function createTabletScene(
       view = { ...next, device };
       show(crossFade);
     },
-    hit(x, y) {
-      ndc.set((x / size.w) * 2 - 1, -(y / size.h) * 2 + 1);
-      raycaster.setFromCamera(ndc, camera);
-      const uv = raycaster.intersectObject(screen, false)[0]?.uv;
-      if (!uv) return null;
-      if (view.mode === "demo") return "wake";
-      const px = uv.x * SW;
-      const py = (1 - uv.y) * SH;
-      const area = hitAreas(view).find(
-        (a) => px >= a.x && px <= a.x + a.w && py >= a.y && py <= a.y + a.h,
-      );
-      return area?.action ?? null;
+    redraw: render,
+    snapshot(into) {
+      if (!ready || !live()) return false;
+      // Draw and copy in one task: the drawing buffer is only readable until it's composited.
+      renderer.render(scene, camera);
+      const { width, height } = canvas;
+      if (into.width !== width || into.height !== height) {
+        into.width = width;
+        into.height = height;
+      }
+      const ctx = into.getContext("2d");
+      if (!ctx) return false;
+      ctx.clearRect(0, 0, width, height);
+      ctx.drawImage(canvas, 0, 0);
+      return true;
     },
     dispose() {
       disposed = true;
+      window.clearTimeout(compileTimer);
       cancelAnimationFrame(fadeFrame);
+      onView.disconnect();
+      document.removeEventListener("visibilitychange", onVisible);
+      // Before forceContextLoss below, which fires "webglcontextlost".
+      canvas.removeEventListener("webglcontextlost", onLost);
       for (const x of disposables) x.dispose();
       envRT.dispose();
       renderer.dispose();
+      // Free the GL context now rather than at garbage collection (browsers cap live contexts).
+      if (!gl.isContextLost()) renderer.forceContextLoss();
     },
   };
 }

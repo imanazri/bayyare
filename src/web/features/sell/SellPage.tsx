@@ -252,6 +252,14 @@ export function SellPage() {
     checkout.reset();
   }
 
+  /** New sale on the QR's Paid screen: straight to an empty till, no receipt card. */
+  function newSaleAfterPaid() {
+    setQrOpen(false);
+    setQrSaleId(null);
+    setCart(emptyCart());
+    startFresh();
+  }
+
   function backToCart() {
     setQrOpen(false);
     setQrSaleId(null);
@@ -311,8 +319,10 @@ export function SellPage() {
         {announce}
       </p>
 
-      {/* Tablets: the title heads the products column, so the cart runs the full height. */}
-      <div className="flex flex-col gap-section md:grid md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,1fr)_20rem] md:gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
+      {/* Tablets: the title heads the products column, so the cart runs the full height. The
+          column is capped at the other pages' content width (max-w-6xl less its 2rem gutters); the
+          cart stays pinned to the right edge. */}
+      <div className="flex flex-col gap-section md:grid md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,68rem)_20rem] md:justify-between md:gap-6 lg:grid-cols-[minmax(0,68rem)_24rem]">
         <div className="flex min-w-0 flex-col gap-4 md:min-h-0">
           <PageHeader title="Shop" icon={NavShopIcon} />
           <Catalogue
@@ -372,6 +382,7 @@ export function SellPage() {
         swapTokens={swapTokens}
         onHide={() => setQrOpen(false)}
         onPaid={paid}
+        onNewSale={newSaleAfterPaid}
         onVoided={backToCart}
         onDone={leaveForNewSale}
       />

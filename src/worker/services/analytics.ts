@@ -11,6 +11,7 @@ import type { NhostClient } from "../adapters/nhost/client";
 import { listTrackedProducts } from "../adapters/nhost/products";
 import { listPaidSales, type PaidSaleRecord, paidSaleTotals } from "../adapters/nhost/sales";
 import type { AuthedUser } from "../env";
+import { allInOrder } from "../lib/parallel";
 import { withDb } from "./db";
 import { getFiatRates, type MarketDeps } from "./market";
 import { isLowStock } from "./products";
@@ -40,31 +41,55 @@ function convertSale(s: PaidSaleRecord, rate: Decimal): PaidSaleRecord {
 const beforeTax = (s: { total: string; taxAmount: string }) =>
   parseDecimal(s.total).sub(parseDecimal(s.taxAmount));
 
+/** Count, totals and tax of the sales in `currency`: what `paidSaleTotals` sums in Postgres. */
+function baseCurrencyTotals(
+  list: PaidSaleRecord[],
+  currency: string,
+): { count: number; sum: string; tax: string } {
+  let count = 0;
+  let sum = new Decimal(0);
+  let tax = new Decimal(0);
+  for (const s of list) {
+    if (s.currency !== currency) continue;
+    count += 1;
+    sum = sum.add(parseDecimal(s.total));
+    tax = tax.add(parseDecimal(s.taxAmount));
+  }
+  return { count, sum: sum.toFixed(), tax: tax.toFixed() };
+}
+
 export async function getAnalytics(
   db: NhostClient,
   market: MarketDeps,
   user: AuthedUser,
   query: AnalyticsQuery,
 ): Promise<AnalyticsResponse> {
-  const profile = await loadOwnProfile(db, user.userId);
-  const currency = profile.reportingCurrency;
   const { fromIso, toIso } = dayRange(query.from, query.to);
   const days = Math.round((Date.parse(toIso) - Date.parse(fromIso)) / DAY_MS);
   const prevFrom = isoDay(Date.parse(fromIso) - days * DAY_MS);
   const prevTo = isoDay(Date.parse(fromIso) - DAY_MS);
   const prevRange = dayRange(prevFrom, prevTo);
 
-  const [rows, prevRows, previous, tracked] = await withDb(() =>
-    Promise.all([
+  // One round trip: the profile (for the base currency) alongside the rows, which don't need it.
+  const [profile, rows, prevRows, tracked] = await withDb(() =>
+    allInOrder([
+      loadOwnProfile(db, user.userId),
       listPaidSales(db, user.userId, fromIso, toIso, ANALYTICS_ROW_CAP + 1),
       listPaidSales(db, user.userId, prevRange.fromIso, prevRange.toIso, ANALYTICS_ROW_CAP + 1),
-      paidSaleTotals(db, user.userId, currency, prevRange.fromIso, prevRange.toIso),
       listTrackedProducts(db, user.userId, 2000),
-    ]),
+    ] as const),
   );
+  const currency = profile.reportingCurrency;
   const truncated = rows.length > ANALYTICS_ROW_CAP;
   const all = truncated ? rows.slice(0, ANALYTICS_ROW_CAP) : rows;
   const prevComplete = prevRows.length <= ANALYTICS_ROW_CAP;
+  // The previous period's base-currency totals: from its rows when they're all here (the usual
+  // case), else exact from a Postgres aggregate (a second round trip, past the row cap only).
+  const previous = prevComplete
+    ? baseCurrencyTotals(prevRows, currency)
+    : await withDb(() =>
+        paidSaleTotals(db, user.userId, currency, prevRange.fromIso, prevRange.toIso),
+      );
 
   // Sales in other currencies, converted into the base currency. Only fetched when there are some.
   const foreign = (list: PaidSaleRecord[]) =>

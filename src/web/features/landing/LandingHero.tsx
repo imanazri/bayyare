@@ -2,22 +2,15 @@ import { Logo } from "@web/components/layout/Logo";
 import { NETWORK_NAME } from "@web/components/ui/network";
 import { useReducedMotion } from "@web/lib/useReducedMotion";
 import { cn } from "@web/lib/utils";
-import {
-  type MouseEvent,
-  type Ref,
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from "react";
+import { type Ref, useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import tape from "./assets/tape.webp";
 import { COPY, EXAMPLE_CART, EXAMPLE_PRODUCTS, quoteCart } from "./content";
+import { HeroBackdrop } from "./HeroBackdrop";
 import { QrSvg } from "./QrSvg";
 import { qrMatrix } from "./qr-matrix";
 import { StartButton } from "./StartButton";
-import type { Rect, ScreenMode, TabletScene } from "./tablet-scene";
+import { createSceneHost, type SceneHost } from "./scene-host";
+import type { ScreenMode } from "./tablet-scene";
 import type { Device } from "./tablet-screens";
 import {
   INITIAL_TILL,
@@ -30,18 +23,18 @@ import { useStart } from "./useStart";
 
 // Hero (Figma: hakatun, Frame 32): centred heading, sub and Start selling, then a café table
 // with the till on it: a brushed-aluminium tablet facing the viewer (a phone on small screens).
-// A "Try me" sticker on the device's top-left corner rings what's tappable. Visitors use the till
-// directly: tap products into the cart, Show QR, mark it paid (a labelled demo), New sale. Until
-// someone does, the screen cycles photos of the real app's Sell screens, zoomed in (the cart, the
-// QR, Paid; labelled "Example"), cross-fading between them; the first tap, Try me or till key hands the screen over, and it goes back to the
-// cycle after IDLE_MS without input (no cycle under reduced motion). Keyboard and screen-reader
-// users get the same actions as real buttons, and a live region says what the screen shows. The
-// scene is its own chunk, loaded after this paints; without WebGL a QR of this site stands in.
+// The screen cycles photos of the real app's Sell screens, zoomed in (the cart, the QR, Paid;
+// labelled "Example"), cross-fading between them. The 3D till ignores clicks and taps. Keyboard and
+// screen-reader users can still drive it with hidden till keys (add products, Show QR, mark it paid
+// as a labelled demo, New sale): the first key hands the screen over, and it goes back to the
+// cycle after IDLE_MS without input (no cycle under reduced motion). A live region says what the
+// screen shows. The scene is its own chunk, loaded after this paints. `scene-host.ts` keeps it on
+// screen through device changes and lost WebGL contexts; without WebGL a QR of this site stands in.
 // Every amount is an example at a fixed rate, and the QR only ever encodes the site's origin.
+// Behind the table, a still of a pop-up crowd (HeroBackdrop) replaces the plain white.
 
 const ORIGIN = typeof window === "undefined" ? "" : window.location.origin;
 const PHONE_QUERY = "(max-width: 639px)";
-const HINT_MS = 1600;
 const IDLE_MS = 20_000;
 /** The demo cycle: each screen and how long it holds (ms). */
 const DEMO: readonly { screen: ScreenName; ms: number }[] = [
@@ -67,13 +60,12 @@ function useDevice(): Device {
 export function LandingHero() {
   const { start, signIn } = useStart();
   const sceneBox = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<TabletScene | null>(null);
+  const layer = useRef<HTMLDivElement>(null);
+  const poster = useRef<HTMLCanvasElement>(null);
+  const host = useRef<SceneHost | null>(null);
   const keys = useRef<HTMLFieldSetElement>(null);
   const [fallback, setFallback] = useState(false);
-  const [deviceBox, setDeviceBox] = useState<Rect | null>(null);
-  const [hint, setHint] = useState(false);
   const device = useDevice();
   const reducedMotion = useReducedMotion();
   const [mode, setMode] = useState<ScreenMode>(reducedMotion ? "till" : "demo");
@@ -98,92 +90,42 @@ export function LandingHero() {
   const quote = demo ? DEMO_QUOTE : tillQuote;
   const screen = demo ? (DEMO[demoStep]?.screen ?? "till") : till.screen;
   const qr = useMemo(() => qrMatrix(ORIGIN), []);
-  const view = { device, screen, quote, qr, network: NETWORK_NAME, hint, mode };
+  const view = { device, screen, quote, qr, network: NETWORK_NAME, mode };
   const viewRef = useRef(view);
   viewRef.current = view;
 
-  // Mount the scene (again when the device changes); it reads the latest view when it's ready.
+  // The scene host lives as long as the hero; it reads the latest view when it builds a scene.
   useEffect(() => {
-    const container = sceneBox.current;
+    const box = sceneBox.current;
     const stageEl = stage.current;
-    const canvasEl = canvas.current;
-    if (!container || !stageEl || !canvasEl) return;
-    let disposed = false;
-    const cleanups: (() => void)[] = [];
-
-    import("./tablet-scene")
-      .then(({ createTabletScene }) => {
-        if (disposed) return;
-        let s: TabletScene;
-        try {
-          s = createTabletScene(canvasEl, { ...viewRef.current, device });
-        } catch {
-          setFallback(true);
-          return;
-        }
-        sceneRef.current = s;
-        const measure = () => {
-          const d = s.resize(container.clientWidth, container.clientHeight, stageEl.clientHeight);
-          setDeviceBox((prev) =>
-            prev &&
-            Math.abs(prev.x - d.x) < 0.5 &&
-            Math.abs(prev.y - d.y) < 0.5 &&
-            Math.abs(prev.w - d.w) < 0.5
-              ? prev
-              : d,
-          );
-        };
-        measure();
-        const ro = new ResizeObserver(measure);
-        ro.observe(container);
-        ro.observe(stageEl);
-        cleanups.push(() => ro.disconnect());
-
-        // Taps on the 3D screen. The pointer shows a hand over anything tappable.
-        const local = (e: PointerEvent) => {
-          const r = canvasEl.getBoundingClientRect();
-          return [e.clientX - r.left, e.clientY - r.top] as const;
-        };
-        // A tap, not the end of a scroll: the pointer must lift near where it went down.
-        let down: readonly [number, number] | null = null;
-        const onDown = (e: PointerEvent) => {
-          down = e.button === 0 ? [e.clientX, e.clientY] : null;
-        };
-        const onUp = (e: PointerEvent) => {
-          const from = down;
-          down = null;
-          if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) return;
-          const action = s.hit(...local(e));
-          if (action === "wake") wake();
-          else if (action) act(action);
-        };
-        const onMove = (e: PointerEvent) => {
-          if (e.pointerType !== "mouse") return;
-          canvasEl.style.cursor = s.hit(...local(e)) ? "pointer" : "";
-        };
-        canvasEl.addEventListener("pointerdown", onDown);
-        canvasEl.addEventListener("pointerup", onUp);
-        canvasEl.addEventListener("pointermove", onMove);
-        cleanups.push(() => {
-          canvasEl.removeEventListener("pointerdown", onDown);
-          canvasEl.removeEventListener("pointerup", onUp);
-          canvasEl.removeEventListener("pointermove", onMove);
-        });
-      })
-      .catch(() => setFallback(true));
-
+    const layerEl = layer.current;
+    const posterEl = poster.current;
+    if (!box || !stageEl || !layerEl || !posterEl) return;
+    const h = createSceneHost({
+      box,
+      stage: stageEl,
+      layer: layerEl,
+      poster: posterEl,
+      device: viewRef.current.device,
+      view: () => viewRef.current,
+      onFail: () => setFallback(true),
+    });
+    host.current = h;
     return () => {
-      disposed = true;
-      for (const fn of cleanups) fn();
-      sceneRef.current?.dispose();
-      sceneRef.current = null;
+      h.dispose();
+      host.current = null;
     };
-  }, [device, wake, act]);
+  }, []);
+
+  // A phone or tablet scene; the current one stays up until the new one has drawn.
+  useEffect(() => {
+    host.current?.setDevice(device);
+  }, [device]);
 
   // Redraw the screen whenever the till or the demo step changes.
   useEffect(() => {
-    sceneRef.current?.setView({ screen, quote, qr, network: NETWORK_NAME, hint, mode });
-  }, [screen, quote, qr, hint, mode]);
+    host.current?.setView({ screen, quote, qr, network: NETWORK_NAME, mode });
+  }, [screen, quote, qr, mode]);
 
   // The demo cycle: each step holds, then the next screen cross-fades in.
   useEffect(() => {
@@ -211,22 +153,10 @@ export function LandingHero() {
     return () => window.clearTimeout(t);
   }, [mode, touched, reducedMotion]);
 
-  // "Try me" rings what's tappable for a moment; from the keyboard it opens the till's buttons.
-  useEffect(() => {
-    if (!hint) return;
-    const t = window.setTimeout(() => setHint(false), HINT_MS);
-    return () => window.clearTimeout(t);
-  }, [hint]);
-  const tryMe = (e: MouseEvent) => {
-    wake();
-    setHint(true);
-    if (e.detail === 0) keys.current?.querySelector("button")?.focus();
-  };
-
   return (
     <section
       aria-labelledby="hero-title"
-      className="relative flex flex-col overflow-hidden bg-white"
+      className="relative flex flex-col overflow-hidden bg-[#b1aca4]"
     >
       <header className="relative z-30 flex items-center justify-between gap-4 px-5 pt-5 lg:px-[8.3%]">
         <Logo />
@@ -268,6 +198,7 @@ export function LandingHero() {
 
       {/* Fit the terminal above the front edge of the table. */}
       <div ref={sceneBox} className="relative mt-10 pb-12 sm:mt-8 sm:pb-14">
+        <HeroBackdrop />
         <div
           ref={stage}
           aria-hidden="true"
@@ -279,21 +210,15 @@ export function LandingHero() {
             </div>
           )}
         </div>
-        <div aria-hidden="true" className={cn("absolute inset-0 z-10", fallback && "hidden")}>
-          <canvas ref={canvas} className="block size-full touch-manipulation" />
+        <div
+          aria-hidden="true"
+          className={cn("pointer-events-none absolute inset-0 z-10", fallback && "hidden")}
+        >
+          {/* The last good frame, shown only while the scene is being rebuilt. */}
+          <canvas ref={poster} className="invisible absolute inset-0 block size-full" />
+          {/* The scene host adds a canvas per scene here. */}
+          <div ref={layer} className="absolute inset-0" />
         </div>
-
-        {!fallback && deviceBox && (
-          <button
-            type="button"
-            onClick={tryMe}
-            aria-label={COPY.tryMe}
-            style={{ left: deviceBox.x, top: deviceBox.y }}
-            className="absolute z-30 inline-flex min-h-11 -translate-x-1/2 -translate-y-2/3 sm:-translate-x-1/3 sm:-translate-y-1/2 -rotate-6 items-center rounded-pill bg-brand-400 px-4 font-semibold text-ink text-sm uppercase tracking-wide shadow-[0_6px_16px_rgba(0,0,0,.18)] ring-2 ring-white transition-colors hover:bg-brand-300 focus-visible:outline-2 focus-visible:outline-ink focus-visible:outline-offset-2"
-          >
-            Try me
-          </button>
-        )}
       </div>
 
       {!fallback && (

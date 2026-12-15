@@ -15,7 +15,6 @@ import { assetLabel, money } from "@web/features/commerce/format";
 export const COPY = {
   sub: "Turn your phone or tablet into a crypto-enabled point of sale. Get paid in USDC, Solana, crypto coins or cash.",
   start: "Start selling",
-  tryMe: "Try me: the till below is an example you can tap",
   tillDemo: "Example sale cycling on the till: cart, QR, paid.",
   signIn: "Log in",
   featuresSub:

@@ -22,7 +22,7 @@ export function useRoutedModal() {
   const dirty = useRef(false);
   const { confirm, dialog } = useConfirm();
 
-  // Same rule as AuthGate (which guards the page behind): signed in, or a dev fixture mode.
+  // Same rule as AuthRoot (which guards the page behind): signed in, or a dev fixture mode.
   const devBypass = import.meta.env.DEV && devDataMode() !== null;
   const signedIn = devBypass || (ready && authenticated);
 

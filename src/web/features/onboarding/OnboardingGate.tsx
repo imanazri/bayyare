@@ -1,4 +1,4 @@
-import { FullPageLoading } from "@web/features/auth/AuthGate";
+import { FullPageLoading } from "@web/features/auth/FullPageLoading";
 import { useProfile } from "@web/features/profile/useProfile";
 import { lazyRoute } from "@web/lib/lazy-route";
 import { type ReactNode, Suspense, useEffect, useState } from "react";

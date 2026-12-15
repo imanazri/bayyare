@@ -1,15 +1,14 @@
 // The hero till's screens, drawn with the 2D canvas API in the app's own look: the till (product
 // tiles and the cart), the QR sheet, and Paid, laid out for a landscape tablet or a portrait phone.
-// Each screen also lists its tap targets (`hitAreas`) in the same logical coordinates, so the scene
-// can map a tap on the 3D screen to an action. Product photos are renders of the café's 3D models.
+// Product photos are renders of the café's 3D models.
 // Example data only: every screen says "Example", and the QR encodes the site's origin, never a
 // payment request.
 import { money } from "@web/features/commerce/format";
 import { type CartQuote, EXAMPLE_PRODUCTS, type ExampleProductId } from "./content";
-import type { ScreenName, TillAction } from "./till";
+import type { ScreenName } from "./till";
 
 export type Device = "tablet" | "phone";
-/** Shared resolution for drawing and raycast hit tests. */
+/** The screens' drawing resolution. */
 export const SCREEN: Record<Device, { w: number; h: number }> = {
   tablet: { w: 1600, h: 1080 },
   phone: { w: 750, h: 1500 },
@@ -26,19 +25,16 @@ export type ScreenAssets = {
   photos?: Partial<Record<ExampleProductId, HTMLCanvasElement>>;
 };
 type Box = { x: number; y: number; w: number; h: number };
-export type HitArea = Box & { action: TillAction };
 export type ScreenView = {
   device: Device;
   screen: ScreenName;
   quote: CartQuote;
   qr: boolean[][];
   network: string;
-  /** "Try me": outline everything tappable on the current screen. */
-  hint?: boolean;
   assets?: ScreenAssets;
 };
 
-// Layouts, shared by drawing and hit-testing.
+// Layouts.
 type Layout = {
   tile: (i: number) => Box;
   photo: { pad: number; h: number };
@@ -76,28 +72,6 @@ const LAYOUT: Record<Device, Layout> = {
   },
 };
 const MAX_LINES = 4;
-
-export function hitAreas(view: Pick<ScreenView, "device" | "screen" | "quote">): HitArea[] {
-  const L = LAYOUT[view.device];
-  if (view.screen === "till") {
-    const areas: HitArea[] = EXAMPLE_PRODUCTS.map((p, i) => ({
-      ...L.tile(i),
-      action: { type: "add", id: p.id },
-    }));
-    if (view.quote.count > 0) {
-      areas.push({ ...L.showQr, action: { type: "showQr" } });
-      areas.push({ ...L.clear, action: { type: "clear" } });
-    }
-    return areas;
-  }
-  if (view.screen === "qr") {
-    return [
-      { ...L.cancel, action: { type: "cancel" } },
-      { ...L.pay, action: { type: "pay" } },
-    ];
-  }
-  return [{ ...L.newSale, action: { type: "newSale" } }];
-}
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -383,9 +357,14 @@ function drawPaid(view: ScreenView): HTMLCanvasElement {
   ctx.stroke();
 
   const top = phone ? 760 : 580;
-  text(ctx, "Paid", w / 2, top, `600 ${phone ? 180 : 210}px ${UI}`, INK, "center");
+  // Tight, like a headline (−0.045em, the same as the app's Paid screen). Engines without canvas
+  // letterSpacing ignore it.
+  const paidSize = phone ? 180 : 210;
+  ctx.letterSpacing = `${Math.round(paidSize * -0.045)}px`;
+  text(ctx, "Paid", w / 2, top, `600 ${paidSize}px ${UI}`, INK, "center");
+  ctx.letterSpacing = "0px";
   const amount = `600 ${phone ? 46 : 50}px ${UI}`;
-  text(ctx, `${q.usdcLabel} · ${view.network}`, w / 2, top + 100, amount, INK, "center");
+  text(ctx, q.usdcLabel, w / 2, top + 100, amount, INK, "center");
   const fiat = `400 ${phone ? 34 : 32}px ${UI}`;
   text(ctx, `≈ ${q.totalLabel}`, w / 2, top + 160, fiat, "rgba(11,11,11,.65)", "center");
   button(ctx, LAYOUT[device].newSale, "New sale", INK, "#ffffff", phone ? 42 : 34);
@@ -393,28 +372,13 @@ function drawPaid(view: ScreenView): HTMLCanvasElement {
 }
 
 export function drawScreen(view: ScreenView): HTMLCanvasElement {
-  const c =
-    view.screen === "qr"
-      ? drawQr(view)
-      : view.screen === "paid"
-        ? drawPaid(view)
-        : view.device === "phone"
-          ? drawPhoneTill(view)
-          : drawTabletTill(view);
-  if (view.hint) {
-    // "Try me": ring everything tappable (colour only; nothing moves).
-    const ctx = c.getContext("2d");
-    if (ctx) {
-      ctx.strokeStyle = view.screen === "paid" ? INK : "#7fa600";
-      ctx.lineWidth = 6;
-      ctx.setLineDash([18, 12]);
-      for (const a of hitAreas(view)) {
-        rr(ctx, a.x - 6, a.y - 6, a.w + 12, a.h + 12, 26);
-        ctx.stroke();
-      }
-    }
-  }
-  return c;
+  return view.screen === "qr"
+    ? drawQr(view)
+    : view.screen === "paid"
+      ? drawPaid(view)
+      : view.device === "phone"
+        ? drawPhoneTill(view)
+        : drawTabletTill(view);
 }
 
 async function loadImage(src: string): Promise<HTMLImageElement | undefined> {

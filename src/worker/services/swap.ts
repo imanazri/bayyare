@@ -60,6 +60,7 @@ import type { SolanaRpc } from "../adapters/solana/rpc";
 import { associatedTokenAddress } from "../adapters/solana/transfer";
 import { AppError } from "../middleware/errors";
 import type { MarketDeps } from "./market";
+import { orderLine } from "./sale-number";
 import type { SwapConfig } from "./swap-config";
 
 export type SwapQuoteDeps = { market: MarketDeps; swap: SwapConfig };
@@ -475,7 +476,7 @@ export async function buildPayTransaction(
   const shop = req.sale.businessName?.trim() || "Shop";
   return {
     transaction,
-    message: `Pay ${trimZeros(tokenAmount)} ${info.symbol} → ${trimZeros(usdc)} USDC to ${shop}`,
+    message: `${orderLine(req.sale)} · pay ${trimZeros(tokenAmount)} ${info.symbol} → ${trimZeros(usdc)} USDC to ${shop}`,
   };
 }
 

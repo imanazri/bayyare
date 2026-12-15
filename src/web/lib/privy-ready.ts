@@ -1,6 +1,6 @@
 // Resolves once Privy has started (restored or ruled out a session). The signed-in app renders
-// before that for a returning user (features/auth/AuthGate.tsx), so API calls wait on this before
-// asking Privy for an access token (lib/useApi.ts). Set by <PrivyReadySignal> in AppProviders.
+// before that for a returning user (features/auth/AuthRoot.tsx), so API calls wait on this before
+// asking Privy for an access token (lib/useApi.ts). Set by <PrivyBridge> in providers/PrivyRoot.tsx.
 
 let started = false;
 let resolve: () => void = () => {};

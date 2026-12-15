@@ -109,7 +109,9 @@ describe("POST /api/pay/:reference", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { transaction: string; message: string };
     // N × 1.0001 / 0.5 × 1.015 (slippage + buffer) = 4.152688877… → 4.152689 JUP, rounded up
-    expect(body.message).toBe("Pay 4.152689 JUP → 2.045455 USDC to Kedai Kopi");
+    expect(body.message).toBe(
+      "Order S-0042 · 9.00 MYR · pay 4.152689 JUP → 2.045455 USDC to Kedai Kopi",
+    );
 
     const tx = decodePayTransaction(body.transaction);
     expect(tx.feePayer).toBe(CUSTOMER);
@@ -151,7 +153,7 @@ describe("POST /api/pay/:reference", () => {
       const res = await call("POST", { account: CUSTOMER });
       expect(res.status).toBe(200);
       const body = (await res.json()) as { transaction: string; message: string };
-      expect(body.message).toBe("Pay 2.045455 USDC to Kedai Kopi");
+      expect(body.message).toBe("Order S-0042 · 9.00 MYR · pay 2.045455 USDC to Kedai Kopi");
 
       const tx = decodePayTransaction(body.transaction);
       expect(tx.feePayer).toBe(CUSTOMER);
@@ -198,7 +200,7 @@ describe("POST /api/pay/:reference", () => {
       const res = await call("POST", { account: CUSTOMER });
       expect(res.status).toBe(200);
       const body = (await res.json()) as { transaction: string; message: string };
-      expect(body.message).toBe("Pay 0.034430004 SOL to Kedai Kopi");
+      expect(body.message).toBe("Order S-0042 · 9.00 MYR · pay 0.034430004 SOL to Kedai Kopi");
       const tx = decodePayTransaction(body.transaction);
       expect(tx.instructions).toHaveLength(1);
       const pay = tx.instructions[0];

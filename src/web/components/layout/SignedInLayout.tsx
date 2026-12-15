@@ -15,7 +15,7 @@ const RAIL = { "--sidebar-width": "6rem" } as CSSProperties;
 
 /**
  * The signed-in app chrome: the left rail (a drawer on phones), then the page. Built for a tablet
- * on the counter first; phones still work. Its own chunk: AppShell loads it only after AuthGate
+ * on the counter first; phones still work. Its own chunk: AppShell loads it only after AuthRoot
  * lets the user through, so the landing never downloads it.
  *
  * The till (`/sell`) takes the whole screen on tablets: products and cart side by side, each
@@ -48,7 +48,7 @@ export function SignedInLayout({ prefetch }: { prefetch: readonly Preloadable[] 
               ? // The till fills the screen, its cart pinned to the right edge. Its left edge (title,
                 // search, products) lines up with the other pages' column: the same left as a
                 // centred max-w-6xl box with 32 px gutters, i.e. 32 px until the screen is wider.
-                "md:h-svh md:gap-4 md:pt-6 md:pr-6 md:pb-6 md:pl-[max(2rem,calc((100%-72rem)/2+2rem))]"
+                "md:h-svh md:gap-4 md:pt-8 md:pr-6 md:pb-6 md:pl-[max(2rem,calc((100%-72rem)/2+2rem))]"
               : "mx-auto max-w-6xl",
           )}
         >

@@ -1,8 +1,12 @@
 import { BrowserRouter } from "react-router";
 import { DevDataToggle } from "./dev/DevDataToggle";
 import { devRecording } from "./dev/mode";
+import { AuthRoot } from "./features/auth/AuthRoot";
+import { preloadForUrl } from "./pages";
 import { AppProviders } from "./providers/AppProviders";
-import { AppRoutes } from "./router";
+
+// Fetch the chunks the first URL needs (and Privy, for a returning merchant) while React starts.
+preloadForUrl(window.location.pathname);
 
 export function App() {
   // Dev only: ?record=1 photographs the Sell screens for the landing, so dev chrome is hidden
@@ -11,7 +15,7 @@ export function App() {
   return (
     <AppProviders>
       <BrowserRouter>
-        <AppRoutes />
+        <AuthRoot />
         {import.meta.env.DEV && !recording && <DevDataToggle />}
       </BrowserRouter>
     </AppProviders>

@@ -150,12 +150,12 @@ async function capture(device: Device) {
     : { t: 150, r: 40, b: 40, l: 40 };
   await shoot(page, device, "qr", await zoomOn(page, [qr], device, qrMargin));
 
-  // Paid: the sale, its total and the asset amount.
+  // Paid: the full-screen lime Paid screen (the big word, the amount, New sale).
   await button(/New sale/).waitFor({ timeout: 20_000 });
   await hold(1200);
   const paid = [
-    visible(page.locator("#sell-done-title")),
-    text(/^Paid$/),
+    visible(page.locator("p", { hasText: /^Paid$/ })),
+    button(/New sale/),
     text(/^View transaction/),
   ];
   await shoot(

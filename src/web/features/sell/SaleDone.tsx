@@ -6,6 +6,7 @@ import { CheckCircleIcon, ExternalIcon } from "@web/components/ui/icons";
 import { SALE_CHANNEL, SaleStatusBadge } from "@web/components/ui/StatusBadge";
 import { assetLabel, money, swapTokenLabel } from "@web/features/commerce/format";
 import { taxLabel } from "@web/features/commerce/TaxRows";
+import { EXPLORER_LOGO, explorerUrl, useExplorer } from "@web/lib/explorer";
 import { useEffect, useRef } from "react";
 
 /** A paid (or logged) sale: number, total, how it was paid, and any stock running low. */
@@ -19,6 +20,7 @@ export function SaleDone({
   className?: string;
 }) {
   const payment = sale.payments.find((p) => p.status === "finalized") ?? null;
+  const explorer = useExplorer();
   const newSaleRef = useRef<HTMLButtonElement>(null);
   // The cart this replaced had focus; move it here so keyboard users land on the next action.
   useEffect(() => {
@@ -57,11 +59,18 @@ export function SaleDone({
         </div>
         {payment && (
           <a
-            href={payment.explorerUrl}
+            href={explorerUrl(explorer, "tx", payment.signature)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-tap w-fit items-center gap-1 font-medium text-brand-900 text-sm underline decoration-neutral-300 underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-ink"
+            className="inline-flex min-h-tap w-fit items-center gap-1.5 font-medium text-brand-900 text-sm underline decoration-neutral-300 underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-ink"
           >
+            <img
+              src={EXPLORER_LOGO[explorer]}
+              alt=""
+              width={16}
+              height={16}
+              className="size-4 shrink-0 rounded-[3px]"
+            />
             View transaction
             <ExternalIcon size={16} />
           </a>

@@ -7,28 +7,41 @@ import { useStart } from "./useStart";
 export function LandingFooter() {
   const { start, signIn } = useStart();
   return (
-    <footer className="bg-white px-5 pt-24 pb-8 lg:px-[8.3%]">
+    // Continues the features band's green and darkens to near-black, under the same grain.
+    <footer className="grain-dark bg-[#000502] px-5 pt-24 pb-8 text-white [--grain-under:linear-gradient(to_bottom,#021609,#000502)] lg:px-[8.3%]">
       <div className="flex flex-col items-center text-center">
         <p className="font-semibold text-[clamp(2.25rem,1rem+3.6vw,4.5rem)] leading-[1] tracking-[-0.045em]">
           Sell Anywhere with Bayyare POS
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <StartButton onClick={() => start("/sell")} />
+          <StartButton tone="lime" onClick={() => start("/sell")} />
           <button
             type="button"
             onClick={signIn}
-            className="inline-flex min-h-12 items-center rounded-pill border border-neutral-300 px-6 font-medium hover:bg-neutral-50 focus-visible:outline-2 focus-visible:outline-ink"
+            className="inline-flex min-h-12 items-center rounded-pill border border-white/30 px-6 font-medium transition-colors hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             {COPY.signIn}
           </button>
         </div>
       </div>
-      <div className="mx-auto mt-24 flex max-w-6xl flex-col gap-6 border-neutral-200 border-t pt-6 text-sm sm:flex-row sm:items-start sm:justify-between">
-        <Logo />
+      <div className="mx-auto mt-24 flex max-w-6xl flex-col gap-6 border-white/15 border-t pt-6 text-sm sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-2">
+          <Logo className="text-white" />
+          <span className="text-white/65 text-xs">
+            Made by{" "}
+            <a
+              href="https://x.com/ImnNazri"
+              target="_blank"
+              rel="noreferrer"
+              className="relative text-brand-400 underline-offset-2 transition-colors before:absolute before:-inset-y-3 before:inset-x-0 before:content-[''] hover:text-brand-300 hover:underline focus-visible:outline-2 focus-visible:outline-brand-400 focus-visible:outline-offset-2"
+            >
+              Iman Nazri<span className="sr-only"> on X (opens in a new tab)</span>
+            </a>
+          </span>
+        </div>
         <div className="flex flex-col gap-2 text-xs sm:items-end">
-          <CoinGeckoCredit />
-          <span>Sign-in by Privy</span>
-          <span className="text-neutral-500">© 2026 Bayyare</span>
+          <CoinGeckoCredit tone="light" />
+          <span className="text-white/50">© 2026 Bayyare</span>
         </div>
       </div>
     </footer>

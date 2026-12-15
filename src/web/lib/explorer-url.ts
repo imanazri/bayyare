@@ -14,6 +14,12 @@ export const EXPLORER_NAME: Record<Explorer, string> = {
   solscan: "Solscan",
 };
 
+/** Each explorer's logo, shown beside the choice and before its links. */
+export const EXPLORER_LOGO: Record<Explorer, string> = {
+  solana: "/tokens/solana.svg",
+  solscan: "/brand/solscan.png",
+};
+
 /** Explorer URL for a transaction signature or a wallet / account address on the given cluster. */
 export function explorerUrl(
   explorer: Explorer,

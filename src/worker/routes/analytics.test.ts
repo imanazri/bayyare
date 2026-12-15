@@ -1,5 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ANALYTICS_ROW_CAP } from "../services/analytics";
 import { resetPriceMemo } from "../services/market";
 import { createHarness } from "../test/harness";
 import { PRODUCT_ID, productRow } from "../test/rows";
@@ -60,21 +61,20 @@ describe("/api/analytics", () => {
             total: "100.00",
             items: [{ product_id: PRODUCT_ID, name: "Kopi O", qty: 2, line_total: "100.00" }],
           }),
-          // The previous period: a USD sale, converted into its previous total too.
+          // The previous period: MYR 6.50, and a USD sale converted into its total too.
           ...(variables.from === "2026-11-28T00:00:00.000Z"
-            ? [sale({ currency: "usd", total: "10.00", occurred_at: "2026-11-29T10:00:00Z" })]
+            ? [
+                sale({ total: "6.50", occurred_at: "2026-11-28T10:00:00Z" }),
+                sale({ currency: "usd", total: "10.00", occurred_at: "2026-11-29T10:00:00Z" }),
+              ]
             : []),
         ].filter(
           (r) => r.occurred_at >= String(variables.from) && r.occurred_at < String(variables.to),
         ),
       }),
-      PaidSaleTotals: ({ variables }) => {
-        expect(variables).toMatchObject({
-          currency: "myr",
-          from: "2026-11-28T00:00:00.000Z",
-          to: "2026-12-01T00:00:00.000Z",
-        });
-        return { sales_aggregate: { aggregate: { count: 1, sum: { total: "6.5" } } } };
+      // The previous period's rows are all here, so its totals come from them: no aggregate.
+      PaidSaleTotals: () => {
+        throw new Error("PaidSaleTotals should not be needed");
       },
       TrackedProducts: () => ({
         products: [productRow({ stock_qty: 2 }), productRow({ id: "x", stock_qty: 50 })],
@@ -168,9 +168,6 @@ describe("/api/analytics", () => {
               ],
             }
           : { sales: [sale({})] },
-      PaidSaleTotals: () => ({
-        sales_aggregate: { aggregate: { count: 1, sum: { total: "4.5" } } },
-      }),
       TrackedProducts: () => ({ products: [] }),
     });
     const body = (await (await get("?from=2026-12-01&to=2026-12-03")).json()) as {
@@ -182,5 +179,42 @@ describe("/api/analytics", () => {
       { date: "2026-11-29", gross: "224.48", orders: 2, units: 4 },
       { date: "2026-11-30", gross: "0.00", orders: 0, units: 0 },
     ]);
+  });
+
+  it("takes the previous period's totals from Postgres when its rows pass the cap", async () => {
+    const prevFrom = "2026-11-28T00:00:00.000Z";
+    const many = Array.from({ length: ANALYTICS_ROW_CAP + 1 }, () =>
+      sale({ total: "1.00", occurred_at: "2026-11-29T10:00:00Z" }),
+    );
+    h.hasura({
+      GetAppUser: ({ variables }) => ({
+        app_users_by_pk: {
+          id: variables.id,
+          privy_user_id: "did:privy:alice",
+          wallet_address: null,
+          email: null,
+          business_name: null,
+          reporting_currency: "myr",
+        },
+      }),
+      PaidSales: ({ variables }) => ({ sales: variables.from === prevFrom ? many : [sale({})] }),
+      PaidSaleTotals: ({ variables }) => {
+        expect(variables).toMatchObject({
+          currency: "myr",
+          from: prevFrom,
+          to: "2026-12-01T00:00:00.000Z",
+        });
+        return {
+          sales_aggregate: { aggregate: { count: 7000, sum: { total: "7000", tax_amount: "0" } } },
+        };
+      },
+      TrackedProducts: () => ({ products: [] }),
+    });
+    const body = await (await get("?from=2026-12-01&to=2026-12-03")).json();
+    expect(body).toMatchObject({
+      totals: { gross: "9.00", orders: 1 },
+      previous: { gross: "7000.00", orders: 7000 },
+      previousDaily: [],
+    });
   });
 });

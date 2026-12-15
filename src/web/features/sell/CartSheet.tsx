@@ -96,7 +96,9 @@ export function CartSheet({
         <span aria-hidden="true" className="mx-auto mb-2 h-1 w-10 rounded-pill bg-neutral-300" />
         <span className="flex min-h-11 items-center justify-between gap-3">
           <span className="flex min-w-0 items-center gap-2 font-medium">
-            <ChevronUpIcon size={20} className="shrink-0 text-neutral-500" />
+            <span className="grid size-8 shrink-0 place-items-center rounded-pill bg-neutral-100 text-ink">
+              <ChevronUpIcon size={18} />
+            </span>
             <span className="truncate">{summary}</span>
           </span>
           {total && <span className="shrink-0 font-semibold text-lg tabular-nums">{total}</span>}
@@ -127,12 +129,20 @@ export function CartSheet({
               }
             }}
             className={cn(
-              "flex min-h-12 w-full shrink-0 cursor-grab touch-none flex-col items-center justify-center gap-1 rounded-t-card text-neutral-500 transition-colors hover:text-ink active:cursor-grabbing",
+              // Same layout as the minimised bar, so the chevron stays put on the left.
+              "group flex w-full shrink-0 cursor-grab touch-none flex-col items-stretch rounded-t-card px-page pt-2 active:cursor-grabbing",
               "focus-visible:outline-2 focus-visible:outline-ink focus-visible:-outline-offset-2",
             )}
           >
-            <span aria-hidden="true" className="h-1 w-10 rounded-pill bg-neutral-300" />
-            <ChevronDownIcon size={18} />
+            <span
+              aria-hidden="true"
+              className="mx-auto mb-2 h-1 w-10 rounded-pill bg-neutral-300"
+            />
+            <span className="flex min-h-11 items-center">
+              <span className="grid size-8 place-items-center rounded-pill bg-neutral-100 text-ink transition-colors group-hover:bg-neutral-200">
+                <ChevronDownIcon size={18} />
+              </span>
+            </span>
           </button>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">{children}</div>
         </SheetContent>

@@ -16,9 +16,9 @@ import { ErrorState, LoadingState } from "@web/components/ui/States";
 import { UserAvatar } from "@web/components/ui/UserAvatar";
 import { useMe } from "@web/features/home/useMe";
 import {
+  EXPLORER_LOGO,
   EXPLORER_NAME,
   EXPLORERS,
-  type Explorer,
   explorerUrl,
   setExplorer,
   useExplorer,
@@ -350,11 +350,6 @@ function OtherCoinsSection({ profile }: { profile: ProfileDto }) {
     </Section>
   );
 }
-
-const EXPLORER_LOGO: Record<Explorer, string> = {
-  solana: "/tokens/solana.svg",
-  solscan: "/brand/solscan.png",
-};
 
 function ExplorerChoice() {
   const explorer = useExplorer();

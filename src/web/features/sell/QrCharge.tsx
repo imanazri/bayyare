@@ -11,7 +11,13 @@ import { useConfirm } from "@web/components/ui/ConfirmDialog";
 import { FullScreen } from "@web/components/ui/FullScreen";
 import { errorMessage } from "@web/components/ui/form-errors";
 import { formatRate } from "@web/components/ui/format";
-import { AlertIcon, CheckCircleIcon, ChevronLeftIcon, CloseIcon } from "@web/components/ui/icons";
+import {
+  AlertIcon,
+  CheckIcon,
+  ChevronLeftIcon,
+  CloseIcon,
+  ExternalIcon,
+} from "@web/components/ui/icons";
 import { Spinner } from "@web/components/ui/Spinner";
 import { ErrorState } from "@web/components/ui/States";
 import { SaleStatusBadge } from "@web/components/ui/StatusBadge";
@@ -26,6 +32,7 @@ import {
 import { useSale, useSaleSync, useSwitchAsset, useVoidSale } from "@web/features/commerce/queries";
 import { TaxRows } from "@web/features/commerce/TaxRows";
 import { useProfile } from "@web/features/profile/useProfile";
+import { EXPLORER_LOGO, explorerUrl, useExplorer } from "@web/lib/explorer";
 import { cn } from "@web/lib/utils";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { PayChoice, type PayChoiceValue } from "./PayChoice";
@@ -60,9 +67,6 @@ const ENTER =
 const ARRIVE =
   "animate-in fade-in-0 duration-(--duration-snappy) ease-snappy motion-reduce:animate-none";
 
-/** How long a paid sale stays on screen ("Paid", for the customer too) before the till returns. */
-const PAID_BEAT_MS = 1500;
-
 /** What the screen shows while the checkout is still making the sale: the cart, as it stands. */
 export type QrPreview = {
   items: ReadonlyArray<{ name: string; qty: number; lineTotal: string }>;
@@ -91,6 +95,7 @@ export function QrCharge({
   swapTokens,
   onHide,
   onPaid,
+  onNewSale,
   onVoided,
   onDone,
 }: {
@@ -103,7 +108,10 @@ export function QrCharge({
   swapTokens: readonly SwapToken[];
   /** Back to the cart; the sale stays open. */
   onHide: () => void;
+  /** Paid while hidden: the page shows the sale's receipt in the cart. */
   onPaid: (sale: SaleDto) => void;
+  /** New sale on the Paid screen: close it and start an empty till. */
+  onNewSale: (sale: SaleDto) => void;
   /** Cancelled (or the sale can't be loaded): back to the cart, cart kept. */
   onVoided: () => void;
   /** Leave a sale that needs review and start a new one. */
@@ -119,13 +127,14 @@ export function QrCharge({
   const { confirm, dialog } = useConfirm();
   const now = useNow(open && live);
 
-  // Paid: show it for a beat (the customer sees it too), then hand back to the page. Voided (here,
-  // elsewhere, or before a reload): hand back at once. Once per sale.
+  // Paid on screen: the lime Paid screen stays (the customer sees it too) until New sale. Paid
+  // while hidden: hand back to the page at once. Voided (here, elsewhere, or before a reload):
+  // hand back at once. Once per sale.
   const handedBack = useRef<string | null>(null);
-  const handBack = (s: SaleDto) => {
+  const handBack = (s: SaleDto, next: (s: SaleDto) => void = onPaid) => {
     if (handedBack.current === s.id) return;
     handedBack.current = s.id;
-    onPaid(s);
+    next(s);
   };
   const status = sale?.status;
   // biome-ignore lint/correctness/useExhaustiveDependencies: fire on status changes only
@@ -135,13 +144,7 @@ export function QrCharge({
       onVoided();
       return;
     }
-    if (sale.status !== "paid") return;
-    if (!open) {
-      handBack(sale);
-      return;
-    }
-    const t = window.setTimeout(() => handBack(sale), PAID_BEAT_MS);
-    return () => window.clearTimeout(t);
+    if (sale.status === "paid" && !open) handBack(sale);
   }, [status]);
 
   const request = sale?.request ?? null;
@@ -195,19 +198,7 @@ export function QrCharge({
 
   // ── The customer's side: what to pay, the QR, and whether it has arrived. ──────────────────────
   let qr: ReactNode;
-  if (paid) {
-    qr = (
-      <div
-        className={cn(
-          ARRIVE,
-          "flex size-full flex-col items-center justify-center gap-3 rounded-lg bg-success-50 p-4 text-center",
-        )}
-      >
-        <CheckCircleIcon size={56} className="text-success-600" />
-        <p className="font-semibold text-2xl text-success-800">Paid</p>
-      </div>
-    );
-  } else if (!sale || switching) {
+  if (!sale || switching) {
     qr = (
       <QrPlaceholder
         label={
@@ -292,14 +283,7 @@ export function QrCharge({
     );
 
   let statusLine: ReactNode = null;
-  if (paid) {
-    statusLine = (
-      <p role="status" className="flex items-center justify-center gap-2 text-success-400">
-        <CheckCircleIcon size={16} />
-        Payment received
-      </p>
-    );
-  } else if (sale && !review) {
+  if (sale && !review) {
     statusLine = (
       <>
         <p role="status" className="flex items-center justify-center gap-2 text-neutral-300">
@@ -375,29 +359,21 @@ export function QrCharge({
   // bottom of the screen, outside the animated panel (its transform would anchor a fixed bar).
   const actions: ReactNode = (
     <>
-      {paid && sale ? (
-        <Button className="col-span-2" onClick={() => handBack(sale)}>
-          Done
-        </Button>
+      <Button variant="secondary" onClick={onHide}>
+        <ChevronLeftIcon />
+        Cart
+      </Button>
+      {review ? (
+        <Button onClick={onDone}>New sale</Button>
       ) : (
-        <>
-          <Button variant="secondary" onClick={onHide}>
-            <ChevronLeftIcon />
-            Cart
-          </Button>
-          {review ? (
-            <Button onClick={onDone}>New sale</Button>
-          ) : (
-            <Button
-              variant="danger"
-              onClick={() => void cancelSale()}
-              loading={voidSale.isPending}
-              disabled={!live}
-            >
-              Cancel sale
-            </Button>
-          )}
-        </>
+        <Button
+          variant="danger"
+          onClick={() => void cancelSale()}
+          loading={voidSale.isPending}
+          disabled={!live}
+        >
+          Cancel sale
+        </Button>
       )}
     </>
   );
@@ -412,7 +388,7 @@ export function QrCharge({
       </div>
     );
   } else {
-    const fromCoinGecko = sale && request && !switching && !review && !paid;
+    const fromCoinGecko = sale && request && !switching && !review;
     panel = (
       <div
         className={cn(
@@ -484,7 +460,7 @@ export function QrCharge({
           )}
           {/* While the QR is being made (or remade), hold the rate's place so Pay with doesn't
               jump when it arrives: same lines, same heights. */}
-          {!fromCoinGecko && !review && !paid && (
+          {!fromCoinGecko && !review && (
             <div
               aria-hidden="true"
               className="flex flex-col gap-2 border-neutral-200 border-t-[0.5px] pt-3 text-sm"
@@ -524,7 +500,7 @@ export function QrCharge({
               {sale.reviewReason ?? "A payment arrived that doesn't match this QR."} Check it before
               handing over the goods.
             </Callout>
-          ) : paid ? null : (
+          ) : (
             <>
               {(payAssets.length > 1 || swapTokens.length > 0) && (
                 <div className="flex flex-col gap-2">
@@ -562,6 +538,7 @@ export function QrCharge({
   }
 
   const failed = saleId !== null && (saleQ.isError || (!saleQ.isPending && !sale));
+  const newSale = (s: SaleDto) => handBack(s, onNewSale);
   const content = failed ? (
     <div className="grid size-full place-items-center overflow-y-auto p-6">
       <div className="flex w-full max-w-sm flex-col gap-3">
@@ -571,6 +548,8 @@ export function QrCharge({
         </Button>
       </div>
     </div>
+  ) : paid && sale ? (
+    <PaidScreen sale={sale} onNewSale={() => newSale(sale)} />
   ) : (
     <div className="flex size-full flex-col overflow-y-auto md:grid md:overflow-hidden md:portrait:grid-rows-[minmax(0,1fr)_auto] md:landscape:grid-cols-[minmax(0,1fr)_24rem] md:landscape:grid-rows-1">
       {stage}
@@ -589,11 +568,104 @@ export function QrCharge({
 
   return (
     <>
-      <FullScreen open={open} onClose={onHide} title="Scan to pay">
+      <FullScreen
+        open={open}
+        onClose={paid && sale ? () => newSale(sale) : onHide}
+        title={paid ? "Paid" : "Scan to pay"}
+      >
         {open ? content : lastOpen.current}
       </FullScreen>
       {dialog}
     </>
+  );
+}
+
+/**
+ * The sale is paid: the whole screen turns lime (the landing's Paid screen, for real), so the
+ * customer and the merchant both see it from across the counter. It stays until New sale.
+ * Shows what arrived (the asset amount and the network), the indicative total, and any stock
+ * running low.
+ */
+function PaidScreen({ sale, onNewSale }: { sale: SaleDto; onNewSale: () => void }) {
+  const payment = sale.payments.find((p) => p.status === "finalized") ?? null;
+  const explorer = useExplorer();
+  const newSaleRef = useRef<HTMLButtonElement>(null);
+  // Keyboard users land on the next action.
+  useEffect(() => {
+    newSaleRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  return (
+    <div className={cn(ARRIVE, "flex size-full flex-col overflow-y-auto bg-brand-400 text-ink")}>
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 px-6 pt-10 pb-6 text-center md:gap-8">
+        <span
+          aria-hidden="true"
+          className="grid size-24 shrink-0 place-items-center rounded-full bg-ink text-brand-400 md:size-32"
+        >
+          <CheckIcon className="size-12 md:size-16" />
+        </span>
+        <div role="status" className="flex flex-col items-center gap-3">
+          {/* The dialog's title is the heading ("Paid"); this is its display size. */}
+          <p className="font-semibold text-[clamp(5rem,20vw,12rem)] leading-[0.85] tracking-[-0.045em]">
+            Paid
+          </p>
+          {payment && (
+            <p className="font-semibold text-2xl tabular-nums [overflow-wrap:anywhere] md:text-3xl">
+              {payment.paidWith
+                ? `${swapTokenLabel(payment.paidWith.amount, payment.paidWith.token)} → `
+                : ""}
+              {assetLabel(payment.amount, payment.asset)}
+            </p>
+          )}
+          <p className="text-ink/65 text-lg tabular-nums">
+            Sale {sale.number} · ≈ {money(sale.total, sale.currency)}
+          </p>
+        </div>
+        {sale.lowStock.length > 0 && (
+          <div className="flex w-full max-w-sm flex-col gap-1 border-ink/20 border-t-[0.5px] pt-4 text-left text-sm">
+            <p className="font-medium">Low stock</p>
+            <ul className="flex flex-col gap-0.5 text-ink/65">
+              {sale.lowStock.map((p) => (
+                <li key={p.id} className="flex justify-between gap-3">
+                  <span className="min-w-0 truncate">{p.name}</span>
+                  <span className="shrink-0 tabular-nums">
+                    {p.stockQty < 0 ? "Oversold" : `${p.stockQty} left`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      <div className="flex flex-col items-center gap-2 px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <Button
+          ref={newSaleRef}
+          variant="ink"
+          className="h-14 w-full max-w-sm text-lg"
+          onClick={onNewSale}
+        >
+          New sale
+        </Button>
+        {payment && (
+          <a
+            href={explorerUrl(explorer, "tx", payment.signature)}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex min-h-tap items-center gap-1.5 font-medium text-sm underline decoration-ink/30 underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-ink"
+          >
+            <img
+              src={EXPLORER_LOGO[explorer]}
+              alt=""
+              width={16}
+              height={16}
+              className="size-4 shrink-0 rounded-[3px]"
+            />
+            View transaction
+            <ExternalIcon size={16} />
+          </a>
+        )}
+      </div>
+    </div>
   );
 }
 

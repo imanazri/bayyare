@@ -44,6 +44,7 @@ import { getAssetPrices, type MarketDeps, priceForQuote } from "./market";
 import { mintFor, type PayConfig } from "./pay-config";
 import { assertPriceFits, isLowStock } from "./products";
 import { loadOwnProfile, storeTax } from "./profile";
+import { orderLine, saleNumber } from "./sale-number";
 import { explorerUrl, newReference, transferRequestUrl } from "./solana-pay";
 import { payWithEstimate } from "./swap";
 import type { SwapConfig } from "./swap-config";
@@ -58,7 +59,7 @@ export type SaleDeps = {
   now: () => number;
 };
 
-export const saleNumber = (seq: number) => `S-${String(seq).padStart(4, "0")}`;
+export { orderLine, saleNumber } from "./sale-number";
 
 /** "S-0042", "s42" or "42" → 42. */
 export function parseSaleNumber(q: string): number | null {
@@ -382,7 +383,7 @@ export function isPublicHttps(base: string | null): base is string {
 
 export function toRequestDto(
   r: PaymentRequestRecord,
-  sale: { seq: number },
+  sale: { seq: number; total: string; currency: string },
   label: string,
   payBaseUrl: string | null = null,
 ): PaymentRequestDto {
@@ -407,7 +408,7 @@ export function toRequestDto(
         mint: r.mint,
         reference: r.reference,
         label,
-        message: `Sale ${saleNumber(sale.seq)}`,
+        message: orderLine(sale),
       }),
     network: r.network,
     status: r.status,

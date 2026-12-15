@@ -72,25 +72,17 @@ The repo started on 5 Dec 2026. The full log is in [`docs/decisions.md`](docs/de
 
 ## How we made it
 
-We dropped invoicing on 14 Dec. A café or market stall doesn't send invoices: it rings up a cart while the customer waits. So we rebuilt Bayyare as a POS for the device the merchant already owns. It takes cash like any till, and takes whatever coin the customer holds while the merchant gets paid in something stable.
+At first, I was testing the flow on an Invoicing app but faced issues on the payment UX (on the customer side). On 14 Dec, I pivoted to something retail users can use with what they have. Bayyare enables merchants to turn their tablet/phones into a Point-of-Sale terminal, as well as getting paid in crypto. Cash payment is still enabled. For crypto payments, Bayyare takes whatever coin the customer holds (Coingecko API handles the live quote) while the merchant gets paid in USDC. 
 
 We kept it simple:
 - payments go straight to the merchant's wallet;
-- prices always come from the database;
-- money is never a JS number;
-- each sale change is one locked Postgres function.
+- prices always come from Coingecko API;
+- customers can pay in Cash or with Crypto, enabled by Solana Pay;
+- each sale is logged into Analytics and Records
 
 The tablet on the counter shaped the UI: big tiles, a full-screen QR and a Paid screen you can read from across the counter.
 
-Real wallets taught us two things:
-- **Phantom dropped the payment reference.** So every QR became a transaction we build, with exact-amount matching as a backup.
-- **CoinGecko's last-trade time is hidden behind a flag.** It only appears with `include_inactive_source=true`.
 
-We built it with Claude Code agents running in parallel Conductor workspaces:
-- the rules live in [`CLAUDE.md`](CLAUDE.md);
-- step-by-step guides live in `.claude/skills`;
-- integrations were checked against the CoinGecko and Solana docs before coding;
-- every decision went into `docs/decisions.md`.
 
 ## Status
 
@@ -101,8 +93,7 @@ We built it with Claude Code agents running in parallel Conductor workspaces:
 - Devnet simulations of every payment type;
 - a real Phantom payment, settled by the settlement job.
 
-**Not yet:**
-- a phone-wallet swap on the live site;
-- Mainnet (Jupiter is covered by mocked tests only).
+**Limitations**
+- Devnet supports only SOL and USDC, so please use these two tokens for testing
 
-This is a Devnet prototype. It isn't a money service. Prices are indicative, and exports are records, not tax advice.
+This is a Devnet prototype. 

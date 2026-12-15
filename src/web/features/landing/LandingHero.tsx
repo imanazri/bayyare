@@ -230,19 +230,22 @@ export function LandingHero() {
     >
       <header className="relative z-30 flex items-center justify-between gap-4 px-5 pt-5 lg:px-[8.3%]">
         <Logo />
-        <button
-          type="button"
-          onClick={signIn}
-          className="inline-flex min-h-11 items-center rounded-pill px-4 font-medium text-sm hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-ink"
-        >
-          {COPY.signIn}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={signIn}
+            className="inline-flex min-h-11 items-center rounded-pill px-4 font-medium text-sm hover:bg-neutral-100 focus-visible:outline-2 focus-visible:outline-ink"
+          >
+            {COPY.signIn}
+          </button>
+          <StartButton className="min-h-11 px-5 text-sm" onClick={() => start("/sell")} />
+        </div>
       </header>
 
       <div className="relative z-30 flex flex-col items-center px-5 pt-10 text-center">
         <h1
           id="hero-title"
-          className="font-semibold text-[clamp(2.5rem,0.75rem+4vw,4.75rem)] leading-[1] tracking-[-0.045em]"
+          className="font-semibold text-[clamp(2.5rem,9vw,88px)] leading-[1] tracking-[-0.045em]"
         >
           Sell anywhere
           <br />

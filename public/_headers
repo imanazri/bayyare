@@ -17,6 +17,6 @@
   Cache-Control: public, max-age=604800, stale-while-revalidate=604800
 /brand/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=604800
-# Landing media: the till videos (re-recorded with `bun run record:till`) and textures.
+# Landing media: screenshots (`bun run capture:screens`) and textures.
 /landing/*
   Cache-Control: public, max-age=604800, stale-while-revalidate=604800

@@ -17,8 +17,12 @@ export const COPY = {
   start: "Start selling",
   tryMe: "Try me: the till below is an example you can tap",
   tillDemo: "Example sale cycling on the till: cart, QR, paid.",
-  signIn: "Sign in",
+  signIn: "Log in",
+  featuresSub:
+    "Everything the counter needs, from the first item you add to the records your accountant asks for.",
   coinsTitle: "Supported coins",
+  coinsBody:
+    "Charge in your own currency. Customers pay the exact amount in crypto from their own wallet, and it settles straight into yours.",
   settleTitle: "Get paid in",
   settleNote: "Straight to your own wallet. We never hold your funds or keys.",
   swapTitle: "Customers can also pay with",

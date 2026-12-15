@@ -133,18 +133,31 @@ function stampExample(img: HTMLImageElement, w: number, h: number): HTMLCanvasEl
   return c;
 }
 
-// Photograph the products before the first frame, sharing the hero's renderer and lighting.
+// Photograph the products for the canvas-drawn till, in a scene of their own (clones share the
+// models' geometry and materials) lit like the hero's, with the hero's renderer at 1×.
 function productPhotos(
   renderer: WebGLRenderer,
-  scene: Scene,
+  env: Scene["environment"],
+  lights: DirectionalLight[],
   products: ReturnType<typeof makeStallProps>["products"],
 ) {
   const photos: ScreenAssets["photos"] = {};
-  renderer.setSize(320, 160, false);
+  const scene = new Scene();
+  scene.environment = env;
+  scene.environmentIntensity = 0.47;
   scene.background = new Color(0xefe7da);
+  for (const light of lights) {
+    const copy = light.clone();
+    copy.castShadow = false;
+    scene.add(copy);
+  }
+  const ratio = renderer.getPixelRatio();
+  renderer.setPixelRatio(1);
+  renderer.setSize(320, 160, false);
   const camera = new OrthographicCamera(-1, 1, 0.5, -0.5, 0.1, 10);
   for (const { id } of EXAMPLE_PRODUCTS) {
-    const model = products[id];
+    const model = products[id].clone();
+    model.position.set(0, 0, 0);
     const tall = id === "latte" || id === "flatWhite" || id === "kopi";
     const height = id === "latte" ? 1.66 : tall ? 1 : id === "croissant" ? 0.28 : 0.21;
     const target = height / 2;
@@ -159,7 +172,7 @@ function productPhotos(
     photos[id] = photo;
     scene.remove(model);
   }
-  scene.background = null;
+  renderer.setPixelRatio(ratio);
   return photos;
 }
 
@@ -199,7 +212,9 @@ export function createTabletScene(
   rim.position.set(2, 2, -4);
   scene.add(key, rim);
   const { products, clothes, shadow } = makeStallProps(keep);
-  let assets: ScreenAssets = { photos: productPhotos(renderer, scene, products) };
+  // The product photos only feed the canvas-drawn till: made when it's first needed, or when
+  // the page goes idle after the first frame (they cost a few hundred ms of shader compiling).
+  let assets: ScreenAssets = {};
   const phone = device === "phone";
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
@@ -268,7 +283,7 @@ export function createTabletScene(
   scene.add(counter);
   // "Powered by" table tents; their faces repaint once the logos and font are in.
   const signs = makePoweredSigns(keep, shadow);
-  counter.add(signs.privy, signs.coingecko);
+  counter.add(signs.solanaPay, signs.coingecko);
   // A "WE LOVE SOLANA" sticker on the table in front of the stand.
   const { sticker, ready: stickerReady } = makeSolanaSticker(keep);
   counter.add(sticker);
@@ -377,27 +392,52 @@ export function createTabletScene(
   camera.lookAt(0, 0, 0);
   const top = dev.y * Math.cos(pitch) + (dev.h / 2) * Math.cos(pitch + unit.rotation.x);
   const bottom = -(depth / 2 + 0.01) * Math.sin(pitch);
+  // Compile every shader before the first frame without blocking the page (parallel shader
+  // compile where the browser has it); until then a render is a no-op.
+  let size = { w: 0, h: 0, stageHeight: 0 };
+  let compiled = false;
   function render() {
-    renderer.render(scene, camera);
+    if (compiled && !disposed) renderer.render(scene, camera);
+  }
+  renderer
+    .compileAsync(scene, camera)
+    .catch(() => {})
+    .finally(() => {
+      compiled = true;
+      render();
+    });
+  function ensurePhotos() {
+    if (assets.photos || disposed) return;
+    assets = {
+      ...assets,
+      photos: productPhotos(renderer, scene.environment, [key, rim], products),
+    };
+    if (size.w) renderer.setSize(size.w, size.h, false);
   }
   // Photos of the real Sell screens, zoomed in (scripts/capture-landing-screens.ts), each stamped
   // "Example". Until they load, the demo shows the drawn screens.
+  // One at a time, the one on screen first, so the first doesn't share the connection.
   const shots: Partial<Record<ScreenName, HTMLCanvasElement>> = {};
-  for (const name of ["till", "qr", "paid"] as const) {
-    const img = new Image();
-    img.src = `/landing/screens/${device}-${name}.jpg`;
-    img
-      .decode()
-      .then(() => {
-        if (disposed) return;
-        shots[name] = stampExample(img, SW, SH);
-        if (view.mode === "demo" && view.screen === name) show(false);
-      })
-      .catch(() => {});
-  }
+  const order: ScreenName[] = ["till", "qr", "paid"];
+  order.sort((a, b) => Number(b === initial.screen) - Number(a === initial.screen));
+  void (async () => {
+    for (const name of order) {
+      const img = new Image();
+      img.src = `/landing/screens/${device}-${name}.jpg`;
+      try {
+        await img.decode();
+      } catch {
+        continue;
+      }
+      if (disposed) return;
+      shots[name] = stampExample(img, SW, SH);
+      if (view.mode === "demo" && view.screen === name) show(false);
+    }
+  })();
   function source(): CanvasImageSource {
-    const shot = view.mode === "demo" ? shots[view.screen] : undefined;
-    return shot ?? drawScreen({ ...view, assets });
+    if (view.mode === "demo") return shots[view.screen] ?? drawScreen({ ...view, assets });
+    ensurePhotos();
+    return drawScreen({ ...view, assets });
   }
   /** Paint `src`, with `prev` on top at `fade` opacity while a cross-fade runs. */
   function paint(src: CanvasImageSource, prev?: CanvasImageSource, fade = 0) {
@@ -445,7 +485,7 @@ export function createTabletScene(
     show(false);
   });
 
-  let size = { w: 0, h: 0, stageHeight: 0 };
+  let photosQueued = false;
   let deviceBox: Rect = { x: 0, y: 0, w: 0, h: 0 };
   const raycaster = new Raycaster();
   const ndc = new Vector2();
@@ -492,7 +532,7 @@ export function createTabletScene(
         : dev.foot / 2 + 0.07 + (SIGN.w / 2) * Math.cos(0.22);
       const signZ = phone ? 0.5 : 0.3;
       for (const [sign, dir] of [
-        [signs.privy, -1],
+        [signs.solanaPay, -1],
         [signs.coingecko, 1],
       ] as const) {
         sign.scale.setScalar(signScale);
@@ -508,6 +548,11 @@ export function createTabletScene(
       sticker.rotation.z = 0.045;
       renderer.shadowMap.needsUpdate = true;
       render();
+      if (!photosQueued) {
+        photosQueued = true;
+        const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1));
+        window.setTimeout(() => idle(() => ensurePhotos()), 4000);
+      }
       deviceBox = {
         x: left - (dev.w * scale) / 2,
         y: baseline - top * scale,

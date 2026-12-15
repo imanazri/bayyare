@@ -11,6 +11,7 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from "three";
+import { drawSolanaMark } from "./solana-mark";
 import { mulberry32 } from "./stall-props";
 
 type Keep = <T extends { dispose: () => void }>(x: T) => T;
@@ -21,15 +22,6 @@ export const STICKER = { w: 1.5, d: 0.42 } as const;
 const FACE = { w: 240, h: 68, r: 12 } as const;
 /** How much taller than true the mark and lettering are painted. */
 const STRETCH = 2.5;
-// The Solana mark's three bars (as in public/tokens/solana.svg), in a 24-unit box. The bars span
-// x 3–21 and y 4.45–19.32.
-const MARK = [
-  "M18.413 7.902a.62.62 0 0 1-.411.163H3.58c-.512 0-.77-.585-.416-.928l2.369-2.284a.6.6 0 0 1 .41-.169H20.42c.517 0 .77.59.41.935z",
-  "M18.413 19.158a.62.62 0 0 1-.411.158H3.58c-.512 0-.77-.58-.416-.923l2.369-2.29a.6.6 0 0 1 .41-.163H20.42c.517 0 .77.586.41.928z",
-  "M18.413 10.473a.62.62 0 0 0-.411-.158H3.58c-.512 0-.77.58-.416.923l2.369 2.29c.111.103.257.16.41.163H20.42c.517 0 .77-.586.41-.928z",
-] as const;
-const MARK_BOX = { x: 3, y: 4.45, w: 18, h: 14.87 } as const;
-
 function paint(ctx: CanvasRenderingContext2D) {
   const { w: W, h: H, r: R } = FACE;
   ctx.clearRect(0, 0, W, H);
@@ -54,22 +46,12 @@ function paint(ctx: CanvasRenderingContext2D) {
     ctx.fillRect(4 + Math.floor(rnd() * (W - 8)), 4 + Math.floor(rnd() * (H - 8)), 2, 1);
   }
 
-  // The mark on the left, in Solana's purple-to-green, filling most of the height.
+  // The mark on the left, filling most of the height.
   const pad = 12;
-  const sy = (0.9 * H) / MARK_BOX.h;
-  const sx = sy / (STRETCH - 0.4);
-  ctx.save();
-  ctx.translate(pad - MARK_BOX.x * sx, H / 2 - (MARK_BOX.y + MARK_BOX.h / 2) * sy);
-  ctx.scale(sx, sy);
-  const g = ctx.createLinearGradient(MARK_BOX.x, MARK_BOX.y + MARK_BOX.h, 21, MARK_BOX.y);
-  g.addColorStop(0, "#9945ff");
-  g.addColorStop(1, "#14f195");
-  ctx.fillStyle = g;
-  for (const d of MARK) ctx.fill(new Path2D(d));
-  ctx.restore();
+  const markW = drawSolanaMark(ctx, pad, H / 2, 0.9 * H, STRETCH - 0.4);
 
   // White lettering to its right, fitted to the room left and stretched like the mark.
-  const left = pad + MARK_BOX.w * sx + 9;
+  const left = pad + markW + 9;
   const text = "WE LOVE SOLANA";
   ctx.font = `600 30px ${UI}`;
   const size = Math.floor((30 * (W - left - pad)) / ctx.measureText(text).width);

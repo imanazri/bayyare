@@ -1,4 +1,5 @@
 import { BrowserRouter } from "react-router";
+import { AppErrorBoundary } from "./components/layout/AppErrorBoundary";
 import { DevDataToggle } from "./dev/DevDataToggle";
 import { devRecording } from "./dev/mode";
 import { AuthRoot } from "./features/auth/AuthRoot";
@@ -15,7 +16,9 @@ export function App() {
   return (
     <AppProviders>
       <BrowserRouter>
-        <AuthRoot />
+        <AppErrorBoundary>
+          <AuthRoot />
+        </AppErrorBoundary>
         {import.meta.env.DEV && !recording && <DevDataToggle />}
       </BrowserRouter>
     </AppProviders>

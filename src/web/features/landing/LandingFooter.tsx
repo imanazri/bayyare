@@ -1,5 +1,6 @@
 import { Logo } from "@web/components/layout/Logo";
 import { CoinGeckoCredit } from "@web/components/ui/CoinGeckoCredit";
+import tape from "./assets/tape.webp";
 import { COPY } from "./content";
 import { StartButton } from "./StartButton";
 import { useStart } from "./useStart";
@@ -11,7 +12,17 @@ export function LandingFooter() {
     <footer className="grain-dark bg-[#000502] px-5 pt-24 pb-8 text-white [--grain-under:linear-gradient(to_bottom,#021609,#000502)] lg:px-[8.3%]">
       <div className="flex flex-col items-center text-center">
         <p className="font-semibold text-[clamp(2.25rem,1rem+3.6vw,4.5rem)] leading-[1] tracking-[-0.045em]">
-          Sell Anywhere with Bayyare POS
+          Sell Anywhere with{" "}
+          <span className="relative inline-block">
+            {/* The hero's strip of clear tape, tinted dark lime. Static. */}
+            <img
+              src={tape}
+              alt=""
+              decoding="async"
+              className="pointer-events-none absolute top-1/2 left-1/2 block h-[118%] w-[108%] max-w-none -translate-x-1/2 -translate-y-1/2 rotate-[-2deg] object-fill [filter:sepia(1)_hue-rotate(35deg)_saturate(3)_brightness(0.55)]"
+            />
+            <span className="relative">Bayyare POS</span>
+          </span>
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <StartButton tone="lime" onClick={() => start("/sell")} />

@@ -14,7 +14,7 @@ type Device = "tablet" | "phone";
 /**
  * Per device: the frame of the original mockup (w × h0, the hero at 1280 × 860 or 390 × 844), the
  * rows added above and below it so the still covers taller layouts, the columns added each side
- * (`side`: more of the room for screens wider than 1280, which HeroBackdrop shows at the same scale
+ * (`side`: more of the room for screens wider than 1024, which HeroBackdrop shows at the same scale
  * instead of zooming in), and the camera.
  */
 const FRAMES = {
@@ -23,7 +23,7 @@ const FRAMES = {
     h0: 301,
     top: 90,
     bottom: 24,
-    side: 160,
+    side: 272,
     fov: 50,
     pos: [0.4, 1.55, 5.2],
     yaw: -4,
@@ -701,7 +701,7 @@ function bake(): HTMLCanvasElement {
   w.fillRect(0, 0, F.w, IH);
   w.restore();
 
-  // Mute (42% saturation, a little less contrast), grain, 15-bit colour with a 4×4 ordered dither.
+  // Mute (42% saturation, a little less contrast), grain (heavier grain is a sharp CSS layer in HeroBackdrop), 15-bit colour with a 4×4 ordered dither.
   const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   const img = w.getImageData(0, 0, IW, IH);
   const d = img.data;

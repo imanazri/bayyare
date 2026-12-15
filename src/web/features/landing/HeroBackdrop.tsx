@@ -3,14 +3,16 @@
 // image hangs from the top of the stage, so the crowd always stands just above the props whatever
 // the viewport, and it runs up behind the heading (the hero section clips it). A soft haze keeps
 // the heading legible. A soft blur pushes it back behind the till, like a shallow focus; it's scaled
-// up a touch about the stage row so the blurred edges never fade to the section colour. Static:
-// nothing in it moves.
+// up a touch about the stage row so the blurred edges never fade to the section colour. Film grain
+// sits on top, sharp at screen resolution (the still's own grain is softened by the blur): a
+// monotone noise tile in overlay blend, so it darkens and lightens the scene without greying it.
+// Static: nothing in it moves.
 //
-// Width: the tablet still is the mockup's 448-column frame plus 160 columns of extra room each side.
-// The middle 448 columns fill the viewport up to 1280 px (no less than 1024 px, cropping the sides
-// below that). Past 1280 the image stops growing and the extra columns fill the width instead, so
-// wider screens see more of the room at the same scale while the till keeps growing: the view
-// zooms out. Only past ~2190 px (1280 × 768 / 448) does it scale up again to cover.
+// Width: the tablet still is the mockup's 448-column frame plus 272 columns of extra room each side.
+// The middle 448 columns span 1024 px, at every viewport from 1024 up (narrower ones crop the
+// sides). Past 1024 the image stops growing and the extra columns fill the width instead, so wider
+// screens see more of the room at the same scale while the till keeps growing: the view zooms out.
+// Only past ~2270 px (1024 × 992 / 448) does it scale up again to cover.
 //
 // The translate (and the scale origin) is the row where the stage starts in each still, as a share
 // of its height: tablet (90 + 0.5395 × 301) / 415 = 60.8%, phone (60 + 0.4739 × 506) / 586 =
@@ -19,26 +21,39 @@
 const HAZE =
   "radial-gradient(ellipse min(46rem, 62%) 46% at 50% 62%, rgb(255 248 236 / 0.8), rgb(255 248 236 / 0.38) 58%, rgb(255 248 236 / 0) 82%)";
 
+// A 200 px fractal-noise tile, grey and stretched to nearly full range (1.8r − 0.4), opaque.
+const GRAIN =
+  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='g' x='0' y='0' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='1.8 0 0 0 -0.4 1.8 0 0 0 -0.4 1.8 0 0 0 -0.4 0 0 0 0 1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E\")";
+
 export function HeroBackdrop() {
   return (
     <>
-      <picture>
-        <source
-          media="(max-width: 639px)"
-          srcSet="/landing/backdrop/phone.webp"
-          width={234}
-          height={586}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute top-0 left-1/2 z-0 w-[max(100%,calc(992/448*1024px))] -translate-x-1/2 -translate-y-[60.8%] select-none max-sm:w-[max(100%,390px)] max-sm:-translate-y-[51.2%]"
+      >
+        <picture>
+          <source
+            media="(max-width: 639px)"
+            srcSet="/landing/backdrop/phone.webp"
+            width={234}
+            height={586}
+          />
+          <img
+            src="/landing/backdrop/tablet.webp"
+            alt=""
+            width={992}
+            height={415}
+            decoding="async"
+            draggable={false}
+            className="block h-auto w-full max-w-none origin-[50%_60.8%] scale-[1.04] blur-[2px] [image-rendering:pixelated] max-sm:origin-[50%_51.2%]"
+          />
+        </picture>
+        <div
+          className="absolute inset-0 opacity-35 mix-blend-overlay"
+          style={{ backgroundImage: GRAIN }}
         />
-        <img
-          src="/landing/backdrop/tablet.webp"
-          alt=""
-          width={768}
-          height={415}
-          decoding="async"
-          draggable={false}
-          className="pointer-events-none absolute top-0 left-1/2 z-0 h-auto w-[max(100%,calc(768/448*clamp(1024px,100%,1280px)))] max-w-none -translate-x-1/2 -translate-y-[60.8%] origin-[50%_60.8%] scale-[1.04] select-none blur-[2px] [image-rendering:pixelated] max-sm:w-[max(100%,390px)] max-sm:-translate-y-[51.2%] max-sm:origin-[50%_51.2%]"
-        />
-      </picture>
+      </div>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 bottom-full z-0 h-[36rem]"

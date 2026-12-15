@@ -1,6 +1,8 @@
-// Static Three.js café. Render only on resize, asset load, a change to the till's screen, and
-// during the short cross-fade between screens. Because nothing redraws on its own, it also renders
-// again when the canvas scrolls back into view and when the tab comes back. A lost WebGL context is
+// Three.js café. Render on resize, asset load, a change to the till's screen, and during the short
+// cross-fade between screens. The only things that move on their own are the steam off the hot cup
+// and the condensation on the iced latte (cafe-ambience.ts): they tick at 30 fps while the canvas
+// is on screen and the tab is visible, and hold still under reduced motion. It also renders again
+// when the canvas scrolls back into view and when the tab comes back. A lost WebGL context is
 // reported (`onLost`) rather than patched up in place: three.js re-uploads plain textures on
 // restore, but the PMREM environment is a render target that comes back empty (the aluminium turns
 // black), and a context that's never restored stays blank. `scene-host.ts` builds a fresh scene.
@@ -30,6 +32,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { makeDrips, makeSteam } from "./cafe-ambience";
 import { EXAMPLE_PRODUCTS } from "./content";
 import { makePoweredSigns, SIGN } from "./powered-signs";
 import { makeSolanaSticker, STICKER } from "./solana-sticker";
@@ -289,6 +292,13 @@ export function createTabletScene(
   const counter = new Group();
   const coffees = new Group();
   coffees.add(products.latte, products.flatWhite);
+  // Kept out of the product groups so the till's product photos stay still lifes.
+  const steam = makeSteam(keep);
+  const drips = makeDrips(keep);
+  coffees.add(steam.group, drips.group);
+  const AMBIENT_T0 = 6;
+  steam.update(AMBIENT_T0);
+  drips.update(AMBIENT_T0);
   counter.add(coffees, clothes);
   scene.add(counter);
   // "Powered by" table tents; their faces repaint once the logos and font are in.
@@ -411,10 +421,11 @@ export function createTabletScene(
   let ready = false;
   const gl = renderer.getContext();
   const live = () => !disposed && !gl.isContextLost();
-  function render() {
-    if (!compiled || !live()) return;
+  /** `ambient`: a steam/drip tick. It never draws the first frame and isn't reported. */
+  function render(ambient = false) {
+    if (!compiled || !live() || (ambient && !ready)) return;
     renderer.render(scene, camera);
-    if (!size.w) return;
+    if (!size.w || ambient) return;
     if (!ready) {
       ready = true;
       hooks.onReady?.();
@@ -426,6 +437,7 @@ export function createTabletScene(
     if (compiled) return;
     compiled = true;
     render();
+    wakeAmbient();
   };
   const compileTimer = window.setTimeout(compileDone, 2500);
   renderer.compileAsync(scene, camera).then(compileDone, compileDone);
@@ -512,18 +524,56 @@ export function createTabletScene(
     show(false);
   });
 
+  // Steam and drips: 30 fps, only while someone can see them.
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const AMBIENT_MS = 1000 / 30;
+  let onScreen = false;
+  let ambientFrame = 0;
+  let ambientT0 = 0;
+  let lastTick = 0;
+  let ambientSeconds = AMBIENT_T0;
+  const animating = () =>
+    compiled && live() && onScreen && document.visibilityState === "visible" && !still.matches;
+  function tick(now: number) {
+    ambientFrame = 0;
+    if (!animating()) return;
+    if (now - lastTick >= AMBIENT_MS - 2) {
+      lastTick = now;
+      ambientSeconds = AMBIENT_T0 + (now - ambientT0) / 1000;
+      steam.update(ambientSeconds);
+      drips.update(ambientSeconds);
+      render(true);
+    }
+    ambientFrame = requestAnimationFrame(tick);
+  }
+  function wakeAmbient() {
+    if (ambientFrame || !animating()) return;
+    // Pick up where it paused rather than jumping ahead by the time it was off screen.
+    ambientT0 = performance.now() - (ambientSeconds - AMBIENT_T0) * 1000;
+    ambientFrame = requestAnimationFrame(tick);
+  }
+  still.addEventListener("change", wakeAmbient);
+
   // Redraw when the canvas scrolls back into view or the tab comes back: browsers may drop an
-  // idle canvas's pixels to save GPU memory, and nothing here redraws on its own.
+  // idle canvas's pixels to save GPU memory.
   const onView = new IntersectionObserver((entries) => {
-    if (entries.some((e) => e.isIntersecting)) render();
+    onScreen = entries.some((e) => e.isIntersecting);
+    if (onScreen) {
+      render();
+      wakeAmbient();
+    }
   });
   onView.observe(canvas);
   const onVisible = () => {
-    if (document.visibilityState === "visible") render();
+    if (document.visibilityState !== "visible") return;
+    render();
+    wakeAmbient();
   };
   document.addEventListener("visibilitychange", onVisible);
   const onLost = () => {
     cancelAnimationFrame(fadeFrame);
+    cancelAnimationFrame(ambientFrame);
+    ambientFrame = 0;
     if (!disposed) hooks.onLost?.();
   };
   canvas.addEventListener("webglcontextlost", onLost);
@@ -565,6 +615,8 @@ export function createTabletScene(
       coffees.position.x = -dev.w / 2 - gap;
       products.flatWhite.position.set(-0.38, 0, 0.38);
       products.latte.position.set(-Math.min(0.98, side / propScale - 0.36), 0, -0.35);
+      steam.group.position.copy(products.flatWhite.position);
+      drips.group.position.copy(products.latte.position);
       // The tents stand under the device's lower corners, either side of the stand (in front of
       // the side props on a phone, where there's no room under it), turned in a little.
       const signScale = phone ? 0.72 : 1;
@@ -607,7 +659,7 @@ export function createTabletScene(
       view = { ...next, device };
       show(crossFade);
     },
-    redraw: render,
+    redraw: () => render(),
     snapshot(into) {
       if (!ready || !live()) return false;
       // Draw and copy in one task: the drawing buffer is only readable until it's composited.
@@ -627,6 +679,8 @@ export function createTabletScene(
       disposed = true;
       window.clearTimeout(compileTimer);
       cancelAnimationFrame(fadeFrame);
+      cancelAnimationFrame(ambientFrame);
+      still.removeEventListener("change", wakeAmbient);
       onView.disconnect();
       document.removeEventListener("visibilitychange", onVisible);
       // Before forceContextLoss below, which fires "webglcontextlost".

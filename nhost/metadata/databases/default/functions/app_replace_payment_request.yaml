@@ -1,0 +1,7 @@
+function:
+  name: replace_payment_request
+  schema: app
+configuration:
+  custom_name: replace_payment_request
+  custom_root_fields: {}
+  exposed_as: mutation

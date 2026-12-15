@@ -1,0 +1,7 @@
+function:
+  name: void_sale
+  schema: app
+configuration:
+  custom_name: void_sale
+  custom_root_fields: {}
+  exposed_as: mutation

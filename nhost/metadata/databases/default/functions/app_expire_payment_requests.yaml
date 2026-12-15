@@ -1,0 +1,7 @@
+function:
+  name: expire_payment_requests
+  schema: app
+configuration:
+  custom_name: expire_payment_requests
+  custom_root_fields: {}
+  exposed_as: mutation

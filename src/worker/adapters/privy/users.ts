@@ -30,10 +30,20 @@ const userSchema = z
   .object({ id: z.string(), linked_accounts: z.array(linkedAccountSchema) })
   .loose();
 
+export type SolanaWalletKind = "embedded" | "external";
+
 export type PrivyUserSummary = {
   privyUserId: string;
-  /** Privy embedded Solana wallet (user-owned). Null until the client SDK has created it. */
+  /**
+   * The user's Solana wallet: the Privy embedded wallet when there is one, else the external
+   * wallet they signed in with (linked by Privy through a Sign-In With Solana signature). Null
+   * until the client SDK has created the embedded wallet for an email/Google user.
+   */
   solanaWalletAddress: string | null;
+  /** Null when there's no wallet yet. */
+  solanaWalletKind: SolanaWalletKind | null;
+  /** Privy's wallet_client_type, e.g. "privy", "phantom", "solflare". Display only. */
+  solanaWalletClient: string | null;
   email: string | null;
 };
 
@@ -61,13 +71,13 @@ export async function getPrivyUser(
   if (!parsed.success) throw new PrivyApiError("Unexpected Privy user shape", 0);
 
   const accounts = parsed.data.linked_accounts;
-  const embeddedSolana = accounts.find(
-    (a) =>
-      a.type === "wallet" &&
-      a.chain_type === "solana" &&
-      a.wallet_client_type === "privy" &&
-      typeof a.address === "string",
+  const solana = accounts.filter(
+    (a) => a.type === "wallet" && a.chain_type === "solana" && typeof a.address === "string",
   );
+  // Embedded first, so an email/Google user who later links Phantom keeps the same business
+  // wallet. Wallet-login users have no embedded wallet (createOnLogin: users-without-wallets).
+  const embedded = solana.find((a) => a.wallet_client_type === "privy");
+  const wallet = embedded ?? solana[0];
   const email =
     accounts.find((a) => a.type === "google_oauth" && a.email)?.email ??
     accounts.find((a) => a.type === "email" && a.address)?.address ??
@@ -75,7 +85,9 @@ export async function getPrivyUser(
 
   return {
     privyUserId: parsed.data.id,
-    solanaWalletAddress: embeddedSolana?.address ?? null,
+    solanaWalletAddress: wallet?.address ?? null,
+    solanaWalletKind: wallet ? (wallet === embedded ? "embedded" : "external") : null,
+    solanaWalletClient: wallet?.wallet_client_type ?? null,
     email,
   };
 }

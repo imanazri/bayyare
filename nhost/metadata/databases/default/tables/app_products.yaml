@@ -1,0 +1,12 @@
+table:
+  name: products
+  schema: app
+configuration:
+  column_config: {}
+  custom_column_names: {}
+  custom_name: products
+  custom_root_fields: {}
+object_relationships:
+  - name: owner
+    using:
+      foreign_key_constraint_on: owner_user_id

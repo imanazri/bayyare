@@ -1,0 +1,7 @@
+function:
+  name: record_sale
+  schema: app
+configuration:
+  custom_name: record_sale
+  custom_root_fields: {}
+  exposed_as: mutation

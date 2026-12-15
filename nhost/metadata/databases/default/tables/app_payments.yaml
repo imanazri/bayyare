@@ -7,6 +7,9 @@ configuration:
   custom_name: payments
   custom_root_fields: {}
 object_relationships:
-  - name: invoice
+  - name: sale
     using:
-      foreign_key_constraint_on: invoice_id
+      foreign_key_constraint_on: sale_id
+  - name: request
+    using:
+      foreign_key_constraint_on: request_id

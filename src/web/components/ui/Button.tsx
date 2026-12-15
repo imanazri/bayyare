@@ -1,48 +1,71 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { cn } from "@web/lib/utils";
+import type { ComponentPropsWithRef, ReactNode } from "react";
 import { Link } from "react-router";
+import { Spinner } from "./Spinner";
+import { Button as ButtonPrimitive, buttonVariants } from "./shadcn/button";
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+/** primary: lime CTA · ink: dark solid · secondary: outline · danger: outline destructive ·
+ * destructive: solid destructive (confirm dialogs) · ghost: light grey fill */
+export type ButtonVariant = "primary" | "ink" | "secondary" | "danger" | "destructive" | "ghost";
 
-const base =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 font-medium text-sm transition-transform active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-neutral-900 focus-visible:outline-offset-2";
-
-const variants: Record<ButtonVariant, string> = {
-  primary: "bg-neutral-900 text-white",
-  secondary: "border border-neutral-300 bg-white text-neutral-900",
-  danger: "border border-red-200 bg-white text-red-700",
-  ghost: "text-neutral-600",
-};
-
+/**
+ * Class string for something that should look like a button (a link, a label). 40px tall
+ * (min-h-control) with a ::before strip that keeps the hit target at 44px (CLAUDE.md). Built on
+ * shadcn's buttonVariants, so `extra` classes override the variant's (tailwind-merge rules).
+ */
 export function buttonClass(variant: ButtonVariant = "primary", extra = ""): string {
-  return `${base} ${variants[variant]} ${extra}`;
+  return cn(buttonVariants({ variant }), extra);
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant };
+type ButtonProps = ComponentPropsWithRef<"button"> & {
+  variant?: ButtonVariant;
+  /** Shows a spinner before the label, disables the button and sets aria-busy. */
+  loading?: boolean;
+};
 
-export function Button({ variant = "primary", className = "", type, ...rest }: ButtonProps) {
+export function Button({
+  variant = "primary",
+  className,
+  type,
+  loading = false,
+  disabled,
+  children,
+  ...rest
+}: ButtonProps) {
   return (
-    <button
+    <ButtonPrimitive
       type={type === "submit" ? "submit" : "button"}
-      className={buttonClass(variant, className)}
+      variant={variant}
+      className={className}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       {...rest}
-    />
+    >
+      {loading && <Spinner size={16} />}
+      {children}
+    </ButtonPrimitive>
   );
 }
 
 export function ButtonLink({
   to,
   variant = "primary",
-  className = "",
+  className,
+  state,
   children,
 }: {
   to: string;
   variant?: ButtonVariant;
   className?: string;
+  /** History state for the target (e.g. a routed modal's background location). */
+  state?: unknown;
   children: ReactNode;
 }) {
   return (
-    <Link to={to} className={buttonClass(variant, className)}>
-      {children}
-    </Link>
+    <ButtonPrimitive asChild variant={variant} className={className}>
+      <Link to={to} state={state}>
+        {children}
+      </Link>
+    </ButtonPrimitive>
   );
 }

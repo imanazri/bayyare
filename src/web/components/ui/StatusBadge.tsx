@@ -1,19 +1,24 @@
-import type { InvoiceStatus } from "@shared/domain";
+import type { SaleChannel, SaleStatus } from "@shared/domain";
+import { Badge, type BadgeTone } from "./Badge";
 
-const styles: Record<InvoiceStatus, { label: string; className: string }> = {
-  draft: { label: "Draft", className: "bg-neutral-100 text-neutral-700" },
-  open: { label: "Open", className: "bg-blue-100 text-blue-900" },
-  pending: { label: "Pending", className: "bg-amber-100 text-amber-900" },
-  paid: { label: "Paid", className: "bg-green-100 text-green-900" },
-  review: { label: "Needs review", className: "bg-orange-100 text-orange-900" },
-  void: { label: "Void", className: "bg-neutral-200 text-neutral-600 line-through" },
+type Style = { label: string; tone: BadgeTone };
+
+export const SALE_STATUS: Record<SaleStatus, Style> = {
+  awaiting_payment: { label: "Awaiting payment", tone: "warning" },
+  paid: { label: "Paid", tone: "success" },
+  expired: { label: "Expired", tone: "neutral" },
+  void: { label: "Void", tone: "neutral" },
+  review: { label: "Needs review", tone: "review" },
 };
 
-export function StatusBadge({ status }: { status: InvoiceStatus }) {
-  const s = styles[status];
-  return (
-    <span className={`shrink-0 rounded-full px-2 py-0.5 font-medium text-xs ${s.className}`}>
-      {s.label}
-    </span>
-  );
+export const SALE_CHANNEL: Record<SaleChannel, string> = {
+  solana_qr: "Solana QR",
+  cash: "Cash",
+  card: "Card",
+  other: "Other",
+};
+
+export function SaleStatusBadge({ status }: { status: SaleStatus }) {
+  const s = SALE_STATUS[status];
+  return <Badge tone={s.tone}>{s.label}</Badge>;
 }

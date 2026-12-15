@@ -13,8 +13,8 @@
   // General-purpose cache (e.g. last-known-good CoinGecko fiat list). No id: wrangler
   // auto-provisions the namespace on first deploy; local dev uses a simulated store.
   "kv_namespaces": [{ "binding": "CACHE" }],
-  // Public routes (invoice lookup now; quote/verify in Phase 2). Per-location, eventually consistent:
-  // abuse protection, not exact accounting. Keyed by client IP in middleware/rate-limit.ts.
+  // Public routes (prices). Per-location, eventually consistent: abuse protection, not exact
+  // accounting. Keyed by client IP in middleware/rate-limit.ts.
   "ratelimits": [
     {
       "name": "PUBLIC_RATE_LIMITER",
@@ -23,7 +23,7 @@
     }
   ],
   "triggers": {
-    // Payment reconciliation (src/worker/jobs/reconcile.ts). Every minute.
+    // Sales jobs (src/worker/jobs/sales.ts): settle QR payments by reference, expire requests.
     "crons": ["* * * * *"]
   },
   // Secret NAMES only (values: .dev.vars locally, `wrangler secret put` in prod). Drives Env typegen.
@@ -41,14 +41,44 @@
   // Non-secret config. Secrets go in .dev.vars locally and `wrangler secret put` in prod.
   "vars": {
     "SOLANA_NETWORK": "devnet",
-    // Circle Devnet USDC. Re-confirm in Phase 0 before relying on it.
+    // Circle Devnet USDC.
     "USDC_MINT": "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
     "USDC_DECIMALS": "6",
-    "QUOTE_TTL_SECONDS": "60",
     "PRICE_MAX_AGE_SECONDS": "300",
     "USDC_DEPEG_MIN": "0.99",
     "USDC_DEPEG_MAX": "1.01",
     // "demo" -> api.coingecko.com + x-cg-demo-api-key; "pro" -> pro-api.coingecko.com + x-cg-pro-api-key
-    "COINGECKO_API_TIER": "pro"
+    "COINGECKO_API_TIER": "pro",
+    "STABLECOIN_PEG_TOLERANCE": "0.01",
+    // MYRC (Malaysian ringgit stablecoin). Devnet: our own test mint with MYRC's 6 decimals
+    // (scripts/devnet-test-token.ts); mainnet would be myrcAs6bpP2g5oGHZ3qpgrfZQAFkbo9KUHdqYDXMjGv.
+    // Empty = MYRC not offered.
+    "MYRC_MINT": "",
+    // MYRC/MYR band. Wider than USDC's: thin liquidity puts it around 0.99 (CoinGecko, 2026-12-14).
+    "MYRC_DEPEG_MIN": "0.97",
+    "MYRC_DEPEG_MAX": "1.03",
+    // How long a payment QR stays valid. A matching payment still settles for 30 minutes.
+    "PAY_REQUEST_TTL_SECONDS": "120",
+    // Catalogue size per merchant.
+    "PRODUCT_MAX_COUNT": "2000",
+    // Pay with Solana tokens, swapped into USDC for the merchant (src/worker/services/swap.ts).
+    // Public https origin wallets fetch the swap transaction from (/api/pay/:reference). Empty =
+    // the request's own origin (fine when deployed; a phone can't reach localhost: use a tunnel).
+    "PUBLIC_APP_URL": "",
+    // Route slippage, plus a buffer for drift between the quote and the scan (bps).
+    "SWAP_SLIPPAGE_BPS": "100",
+    "SWAP_BUFFER_BPS": "50",
+    // A token's total pool reserves (USD, CoinGecko on-chain) must be at least this.
+    "SWAP_MIN_LIQUIDITY_USD": "250000",
+    // Refuse a route that moves the price more than this, or prices the token this far from
+    // CoinGecko (bps).
+    "SWAP_MAX_PRICE_IMPACT_BPS": "100",
+    "SWAP_MAX_PRICE_DEVIATION_BPS": "300",
+    // The token must have traded on-chain this recently (s). Looser than PRICE_MAX_AGE_SECONDS,
+    // because CoinGecko's last-trade time lags by minutes even for busy tokens.
+    "SWAP_MAX_TRADE_AGE_SECONDS": "900",
+    // Devnet only: lookalike mints and their Orca pools, JSON {"JUP":{"mint":"…","pool":"…"},…},
+    // printed by `bun run devnet:swap create` (created 2026-12-15, 3.5 USDC each). "{}" = none.
+    "DEVNET_SWAP_TOKENS": "{\"JUP\":{\"mint\":\"6oyQkagCm64RaxWQhfnL1vMH7u5KAtScVD3aAwDgotR3\",\"pool\":\"3KGx34S5NqH16wcVCzisviLvkxVMW6LCSxm4RBA8VE7f\"},\"PUMP\":{\"mint\":\"Ayife9mcCbhSFpRMa5w53NMzxqopqv9xsLNjwsLp2JcE\",\"pool\":\"8rGisRuCrMfpWjkkqQiaHSbehsgzDdHLLQzBT2kY9YXa\"},\"BONK\":{\"mint\":\"8iAEPSqxkx27TYGwg2LPzBgr3McSQ3TFzh2vGDA3Xvur\",\"pool\":\"55tYMiTzn84v2BSkEKqt952uDeNYhsH8A3PyKfq9eYZK\"},\"WIF\":{\"mint\":\"8V6TuW4vNNFA6sVaKg7CfMEoAsJc5K4QDzZX154NpqaG\",\"pool\":\"7SgMqF1VBTupKKi3i6PEpcKCFbbziH1MsqfYJMLqnS63\"},\"ZEC\":{\"mint\":\"368NVuYY1hvzJUBpHj3r4xpVgkAxDStW4KXZpLbKVrux\",\"pool\":\"FojEANG6bj7hiNyjb61uYZBWiEjtU56mphbf2k3XMG1J\"}}"
   }
 }

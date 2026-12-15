@@ -8,7 +8,6 @@ const row = {
   wallet_address: null,
   email: null,
   business_name: null,
-  billing_details: {},
   reporting_currency: "usd",
 };
 const user = {
@@ -17,8 +16,15 @@ const user = {
   walletAddress: null,
   email: null,
   businessName: null,
-  billingDetails: {},
   reportingCurrency: "usd",
+  country: null,
+  taxEnabled: false,
+  taxName: null,
+  taxRate: null,
+  taxInclusive: false,
+  taxRegistrationNo: null,
+  storeIcon: null,
+  acceptSwapTokens: true,
 };
 
 function fakeDb(responses: unknown[]) {

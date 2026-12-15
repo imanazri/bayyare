@@ -1,5 +1,6 @@
 import { USDC_DECIMALS } from "../domain";
-import { Decimal } from "./decimal";
+import { Decimal, parseDecimal } from "./decimal";
+import { formatFiatAmount } from "./fiat";
 
 const SCALE = new Decimal(10).pow(USDC_DECIMALS);
 
@@ -35,4 +36,18 @@ export function usdcDecimalStringToBaseUnits(value: string): bigint {
 /** Indicative fiat value of a USDC amount (unrounded; round with roundFiat for display/storage). */
 export function usdcBaseUnitsToFiat(baseUnits: bigint, usdcPriceInFiat: Decimal): Decimal {
   return new Decimal(baseUnits.toString()).div(SCALE).mul(usdcPriceInFiat);
+}
+
+/**
+ * Indicative value of a USDC balance (decimal string) at a reference price, as a fixed-scale
+ * string in the currency's minor units: "19" USDC at 0.9196 EUR → "17.47", at 150.42 JPY →
+ * "2858". For display (wallet balances); settled valuations are captured at settlement instead.
+ * Throws on junk input or a currency without ISO minor units.
+ */
+export function usdcToIndicativeFiat(
+  usdc: string,
+  usdcPriceInFiat: string,
+  currency: string,
+): string {
+  return formatFiatAmount(parseDecimal(usdc).mul(parseDecimal(usdcPriceInFiat)), currency);
 }

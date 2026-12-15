@@ -1,4 +1,5 @@
 import { getFiatCurrency } from "@shared/currencies";
+import { type Decimal, parseDecimal } from "@shared/money";
 
 /**
  * Display a fiat decimal string (e.g. "1086.50") in its currency with ISO minor units.
@@ -21,6 +22,57 @@ export function formatFiat(amount: string, currency: string): string {
     return (fmt.format as unknown as (value: string) => string)(amount);
   } catch {
     return `${amount} ${code}`;
+  }
+}
+
+/**
+ * Price of 1 unit of a coin in `currency` with its local symbol: "$1.0001", "€0.9196", "₹92.72",
+ * "RM 585.02", "$0.00001772". Two decimals from 10 up; below that four, or as many as it takes to
+ * show four significant digits (so a stablecoin's wobble and a meme coin's price both show).
+ */
+export function formatRate(price: string, currency: string): string {
+  const code = currency.toUpperCase();
+  let d: Decimal;
+  try {
+    d = parseDecimal(price);
+  } catch {
+    return `${price} ${code}`;
+  }
+  const dp = d.gte(10) ? 2 : Math.min(12, Math.max(4, d.toSignificantDigits(4).decimalPlaces()));
+  try {
+    const fmt = new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: code,
+      currencyDisplay: "symbol",
+      minimumFractionDigits: dp,
+      maximumFractionDigits: dp,
+    });
+    return (fmt.format as unknown as (v: string) => string)(d.toFixed(dp));
+  } catch {
+    return `${d.toFixed(dp)} ${code}`;
+  }
+}
+
+/**
+ * A fiat decimal string with its local symbol and ISO minor units, for headline figures: "$19.00",
+ * "€17.47", "¥2,858", "CA$27.17", "KWD 5.835" (the same symbols as the USDC rate pill, so a
+ * dollar that isn't the US dollar says so). Unknown codes fall back to formatFiat.
+ */
+export function formatFiatSymbol(amount: string, currency: string): string {
+  const fiat = getFiatCurrency(currency);
+  if (!fiat) return formatFiat(amount, currency);
+  try {
+    const fmt = new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: currency.toUpperCase(),
+      currencyDisplay: "symbol",
+      minimumFractionDigits: fiat.minorUnits,
+      maximumFractionDigits: fiat.minorUnits,
+    });
+    // String overload keeps full decimal precision (see formatFiat).
+    return (fmt.format as unknown as (v: string) => string)(amount);
+  } catch {
+    return formatFiat(amount, currency);
   }
 }
 
@@ -68,4 +120,33 @@ export function shortenMiddle(value: string, keep = 4): string {
 /** Trim trailing fractional zeros from a decimal string: "151.230000" → "151.23". No floats. */
 export function trimDecimal(value: string): string {
   return value.includes(".") ? value.replace(/\.?0+$/, "") : value;
+}
+
+/**
+ * A USDC decimal string for headlines and chart labels: whole USDC from 1,000 up, else 2 dp, half
+ * up, grouped ("4,280", "99.99"). Pass `dp` to fix the decimals (e.g. 2 for a column of amounts
+ * that should line up). Decimal math only, no float.
+ */
+export function formatUsdcCompact(value: string, fixedDp?: number): string {
+  let d: Decimal;
+  try {
+    d = parseDecimal(value);
+  } catch {
+    return value;
+  }
+  const dp = fixedDp ?? (d.abs().gte(1000) ? 0 : 2);
+  const [whole = "0", frac] = d
+    .toFixed(dp) /* project Decimal rounds half up */
+    .split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return frac ? `${grouped}.${frac}` : grouped;
+}
+
+/** Localised currency name ("US Dollar") for an ISO code, falling back to the upper-cased code. */
+export function currencyName(code: string): string {
+  try {
+    return new Intl.DisplayNames(undefined, { type: "currency" }).of(code.toUpperCase()) ?? code;
+  } catch {
+    return code.toUpperCase();
+  }
 }

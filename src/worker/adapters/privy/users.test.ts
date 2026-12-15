@@ -29,9 +29,12 @@ describe("getPrivyUser", () => {
       }),
     );
     const user = await getPrivyUser("did:privy:u1", creds, fetchFn);
+    // Embedded wins over a linked external wallet.
     expect(user).toEqual({
       privyUserId: "did:privy:u1",
       solanaWalletAddress: "EmbeddedSol",
+      solanaWalletKind: "embedded",
+      solanaWalletClient: "privy",
       email: "owner@example.com",
     });
     const [url, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
@@ -46,6 +49,36 @@ describe("getPrivyUser", () => {
       json({ id: "did:privy:u2", linked_accounts: [{ type: "google_oauth", email: "a@b.co" }] }),
     );
     expect(user.solanaWalletAddress).toBeNull();
+    expect(user.solanaWalletKind).toBeNull();
+  });
+
+  it("uses the external wallet a wallet-login user signed in with", async () => {
+    const user = await getPrivyUser("did:privy:u3", creds, async () =>
+      json({
+        id: "did:privy:u3",
+        linked_accounts: [
+          {
+            type: "wallet",
+            chain_type: "ethereum",
+            wallet_client_type: "metamask",
+            address: "0x1",
+          },
+          {
+            type: "wallet",
+            chain_type: "solana",
+            wallet_client_type: "phantom",
+            connector_type: "solana_adapter",
+            address: "PhantomSol",
+          },
+        ],
+      }),
+    );
+    expect(user).toMatchObject({
+      solanaWalletAddress: "PhantomSol",
+      solanaWalletKind: "external",
+      solanaWalletClient: "phantom",
+      email: null,
+    });
   });
 
   it("maps HTTP errors and bad shapes to PrivyApiError", async () => {

@@ -1,6 +1,7 @@
 import { exports } from "cloudflare:workers";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { resetUserMemo } from "../services/users";
 
 // Must match vitest.config.ts placeholder bindings.
 const APP_ID = "test-privy-app-id";
@@ -33,7 +34,6 @@ async function fakeHasura(req: Request): Promise<Response> {
   const full = (r: Row) => ({
     ...r,
     business_name: null,
-    billing_details: {},
     reporting_currency: "usd",
   });
   const op = /^(query|mutation) (\w+)/.exec(query)?.[2] ?? "?";
@@ -75,6 +75,7 @@ const json = (body: unknown, status = 200) =>
 
 let fetchSpy: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
+  resetUserMemo();
   users = [];
   nhostDown = false;
   nhostOps = [];
@@ -160,9 +161,15 @@ describe("GET /api/me", () => {
       wallet: {
         address: WALLET,
         network: "devnet",
-        usdcMint: "4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU",
+        kind: "embedded",
+        client: "privy",
       },
-      balances: { sol: "1.5", usdc: "2000.000000", usdcBaseUnits: "2000000000" },
+      // The fake RPC reports the same token balance for every mint.
+      balances: { SOL: "1.500000000", USDC: "2000.000000", MYRC: "2000.000000" },
+      // Tests bind a fake MYRC_MINT, so MYRC is offered.
+      payAssets: ["USDC", "SOL", "MYRC"],
+      // …and one Devnet swap pool (DEVNET_SWAP_TOKENS in vitest.config.ts).
+      swapTokens: ["JUP"],
     });
   });
 
@@ -179,8 +186,15 @@ describe("GET /api/me", () => {
     ]);
     expect(nhostOps).toEqual(["FindAppUser", "InsertAppUser", "UpdateAppUserIdentity"]);
 
-    // Second login: same row, no insert, no redundant update.
+    // Second call in the same isolate: the user is memoised (with the synced wallet/email), so no
+    // lookup, no insert and no redundant update.
     nhostOps = [];
+    expect((await getMe(auth)).status).toBe(200);
+    expect(users).toHaveLength(1);
+    expect(nhostOps).toEqual([]);
+
+    // A cold isolate looks the row up again and still finds nothing to sync.
+    resetUserMemo();
     expect((await getMe(auth)).status).toBe(200);
     expect(users).toHaveLength(1);
     expect(nhostOps).toEqual(["FindAppUser"]);

@@ -6,9 +6,20 @@ export type AppUser = {
   privyUserId: string;
   walletAddress: string | null;
   email: string | null;
+  /** The merchant's business name (Solana Pay label, exports). */
   businessName: string | null;
-  billingDetails: Record<string, unknown>;
   reportingCurrency: string;
+  /** ISO 3166-1 alpha-2, uppercase. */
+  country: string | null;
+  taxEnabled: boolean;
+  taxName: string | null;
+  /** Percent as a decimal string, as Postgres returns it ("6.000"). */
+  taxRate: string | null;
+  taxInclusive: boolean;
+  taxRegistrationNo: string | null;
+  /** An emoji from STORE_ICONS. */
+  storeIcon: string | null;
+  acceptSwapTokens: boolean;
 };
 
 type AppUserRow = {
@@ -17,12 +28,20 @@ type AppUserRow = {
   wallet_address: string | null;
   email: string | null;
   business_name: string | null;
-  billing_details: Record<string, unknown> | null;
   reporting_currency: string;
+  // Always selected; optional so rows from before the store-tax migration still map.
+  country?: string | null;
+  tax_enabled?: boolean;
+  tax_name?: string | null;
+  tax_rate?: string | number | null;
+  tax_inclusive?: boolean;
+  tax_registration_no?: string | null;
+  store_icon?: string | null;
+  accept_swap_tokens?: boolean;
 };
 
 const FIELDS =
-  "id privy_user_id wallet_address email business_name billing_details reporting_currency";
+  "id privy_user_id wallet_address email business_name reporting_currency country tax_enabled tax_name tax_rate tax_inclusive tax_registration_no store_icon accept_swap_tokens";
 
 const toAppUser = (r: AppUserRow): AppUser => ({
   id: r.id,
@@ -30,8 +49,15 @@ const toAppUser = (r: AppUserRow): AppUser => ({
   walletAddress: r.wallet_address,
   email: r.email,
   businessName: r.business_name,
-  billingDetails: r.billing_details ?? {},
   reportingCurrency: r.reporting_currency,
+  country: r.country ?? null,
+  taxEnabled: r.tax_enabled ?? false,
+  taxName: r.tax_name ?? null,
+  taxRate: r.tax_rate == null ? null : String(r.tax_rate),
+  taxInclusive: r.tax_inclusive ?? false,
+  taxRegistrationNo: r.tax_registration_no ?? null,
+  storeIcon: r.store_icon ?? null,
+  acceptSwapTokens: r.accept_swap_tokens ?? true,
 });
 
 const FIND = `query FindAppUser($privyUserId: String!) {
@@ -101,8 +127,18 @@ const UPDATE_PROFILE = `mutation UpdateProfile($id: uuid!, $set: app_users_set_i
 
 export type ProfileWrite = {
   businessName?: string;
-  billingDetails?: Record<string, unknown>;
   reportingCurrency?: string;
+  country?: string | null;
+  /** Written whole: every tax column at once. */
+  tax?: {
+    enabled: boolean;
+    name: string | null;
+    rate: string | null;
+    inclusive: boolean;
+    registrationNo: string | null;
+  };
+  storeIcon?: string | null;
+  acceptSwapTokens?: boolean;
 };
 
 /** `id` must be the session's own app user id. */
@@ -119,8 +155,17 @@ export async function updateProfile(
 ): Promise<AppUser | null> {
   const set: Record<string, unknown> = {};
   if (values.businessName !== undefined) set.business_name = values.businessName;
-  if (values.billingDetails !== undefined) set.billing_details = values.billingDetails;
   if (values.reportingCurrency !== undefined) set.reporting_currency = values.reportingCurrency;
+  if (values.country !== undefined) set.country = values.country;
+  if (values.tax) {
+    set.tax_enabled = values.tax.enabled;
+    set.tax_name = values.tax.name;
+    set.tax_rate = values.tax.rate;
+    set.tax_inclusive = values.tax.inclusive;
+    set.tax_registration_no = values.tax.registrationNo;
+  }
+  if (values.storeIcon !== undefined) set.store_icon = values.storeIcon;
+  if (values.acceptSwapTokens !== undefined) set.accept_swap_tokens = values.acceptSwapTokens;
   const data = await db.request<{ update_app_users_by_pk: AppUserRow | null }>(UPDATE_PROFILE, {
     id,
     set,

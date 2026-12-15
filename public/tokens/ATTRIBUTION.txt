@@ -1,0 +1,5 @@
+Token and network logos from web3icons (https://web3icons.com, @web3icons/core 4.0.62), MIT licence.
+jup.svg: web3icons "branded" JUP. zec.svg: web3icons "background" ZEC, its clip changed from a square to a circle.
+pump.svg, bonk.svg, wif.svg: the projects' logos as served by CoinGecko (coin-images.coingecko.com, fetched 2026-12-15), resized to 128 px and clipped to a circle. web3icons has no PUMP, BONK or WIF.
+myrc.svg: drawn for this app (generic ringgit mark), not the issuer's logo.
+logos/*.png (landing page): each project's own logo as served by CoinGecko (coin-images.coingecko.com, "large", 250 px, fetched 2026-12-15 via /coins/markets), resized to 256 px and clipped to a circle.

@@ -6,7 +6,15 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!worker-configuration.d.ts", "!docs", "!.claude", "!**/*.md"]
+    "includes": [
+      "**",
+      "!worker-configuration.d.ts",
+      "!docs",
+      "!.claude",
+      "!**/*.md",
+      "!public/flags",
+      "!public/tokens"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
@@ -63,6 +71,25 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/web/components/ui/shadcn/**"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "noComponentHookFactories": "off"
+          },
+          "a11y": {
+            "useSemanticElements": "off",
+            "useKeyWithClickEvents": "off",
+            "useFocusableInteractive": "off",
+            "noRedundantRoles": "off"
+          },
+          "suspicious": {
+            "noArrayIndexKey": "off"
           }
         }
       }

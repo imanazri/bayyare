@@ -7,7 +7,7 @@ import { createMiddleware } from "hono/factory";
 import { createNhostClient, nhostConfigFromEnv } from "../adapters/nhost/client";
 import { InvalidPrivyTokenError, verifyPrivyAccessToken } from "../adapters/privy/verify-token";
 import type { AppEnv } from "../env";
-import { resolveAppUser } from "../services/users";
+import { resolveAuthedUser } from "../services/users";
 import { AppError } from "./errors";
 
 export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
@@ -35,13 +35,7 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   await requireSession(c, async () => {
     const session = c.get("session");
     const db = createNhostClient(nhostConfigFromEnv(c.env));
-    const user = await resolveAppUser(db, session.privyUserId);
-    c.set("user", {
-      userId: user.id,
-      privyUserId: user.privyUserId,
-      walletAddress: user.walletAddress,
-      email: user.email,
-    });
+    c.set("user", await resolveAuthedUser(db, session.privyUserId));
     c.set("db", db);
     await next();
   });

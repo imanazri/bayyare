@@ -1,4 +1,4 @@
-// Rate limiting for public routes (public invoice lookup; quote/verify in Phase 2) — PLAN §12.
+// Rate limiting for the public data routes (/currencies, /prices), mounted in app.ts.
 // Workers Rate Limiting binding, keyed by client IP + route bucket. 429 in the standard shape.
 import { createMiddleware } from "hono/factory";
 import type { AppEnv } from "../env";

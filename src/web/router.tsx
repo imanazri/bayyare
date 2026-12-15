@@ -1,38 +1,116 @@
-import { Route, Routes } from "react-router";
-import { AppShell } from "./components/layout/AppShell";
-import { CheckoutPage } from "./features/checkout/CheckoutPage";
-import { ContactDetailPage } from "./features/contacts/ContactDetailPage";
-import { ContactNewPage } from "./features/contacts/ContactNewPage";
-import { ContactsPage } from "./features/contacts/ContactsPage";
-import { HomePage } from "./features/home/HomePage";
-import { InvoiceDetailPage } from "./features/invoices/InvoiceDetailPage";
-import { InvoiceEditPage, InvoiceNewPage } from "./features/invoices/InvoiceEditorPage";
-import { InvoicesPage } from "./features/invoices/InvoicesPage";
-import { PayPage } from "./features/pay/PayPage";
-import { ProfilePage } from "./features/profile/ProfilePage";
+import { Suspense } from "react";
+import { type Location, Route, Routes, useLocation } from "react-router";
+import { AppShell, SignedInLayout } from "./components/layout/AppShell";
+import { preloadLanding } from "./features/auth/AuthGate";
+import { mightBeSignedIn } from "./features/auth/session-hint";
+import { lazyRoute } from "./lib/lazy-route";
+import { useModalBackground } from "./lib/useModalBackground";
 
-// Five tabs live inside AppShell (bottom nav; NavLink highlights the parent tab on nested routes).
-// Invoices (receivables) and bills (payables) share the same pages, parameterised by direction.
-// Public checkout is standalone — no nav, no login.
+// Every page and modal is its own chunk, and so is the signed-in chrome (AppShell): the entry bundle
+// carries only Privy and the auth gate. The signed-out landing is its own chunk too (AuthGate).
+// Once signed in, the layout prefetches the rest when idle.
+const OverviewPage = lazyRoute(() =>
+  import("./features/home/OverviewPage").then((m) => m.OverviewPage),
+);
+const SellPage = lazyRoute(() => import("./features/sell/SellPage").then((m) => m.SellPage));
+const SalesPage = lazyRoute(() => import("./features/sales/SalesPage").then((m) => m.SalesPage));
+const SaleModal = lazyRoute(() => import("./features/sales/SaleModal").then((m) => m.SaleModal));
+const ProductsPage = lazyRoute(() =>
+  import("./features/products/ProductsPage").then((m) => m.ProductsPage),
+);
+const ProductModal = lazyRoute(() =>
+  import("./features/products/ProductModal").then((m) => m.ProductModal),
+);
+const ProfileModal = lazyRoute(() =>
+  import("./features/profile/ProfilePage").then((m) => m.ProfileModal),
+);
+const ExportPage = lazyRoute(() =>
+  import("./features/export/ExportPage").then((m) => m.ExportPage),
+);
+
+/** Signed-in chunks, prefetched when idle after sign-in. Most-visited first. */
+const APP_CHUNKS = [
+  OverviewPage,
+  SellPage,
+  SalesPage,
+  ProductsPage,
+  ExportPage,
+  SaleModal,
+  ProductModal,
+  ProfileModal,
+] as const;
+
+// DEV ONLY: component gallery. The dynamic import sits in a dead branch in production builds, so
+// the gallery is never bundled.
+const ComponentGallery = import.meta.env.DEV
+  ? lazyRoute(() => import("./dev/ComponentGallery").then((m) => m.ComponentGallery))
+  : null;
+
+/** Start fetching the chunks the first URL needs while Privy initialises. */
+function preloadForUrl(pathname: string) {
+  const path = pathname.replace(/\/+$/, "") || "/";
+  // Likely signed out: the landing is what renders, so fetch its chunk while Privy initialises.
+  if (!mightBeSignedIn()) return preloadLanding();
+  SignedInLayout.preload();
+  if (path === "/sell") return SellPage.preload();
+  if (path.startsWith("/sales")) {
+    SalesPage.preload();
+    if (path !== "/sales") SaleModal.preload();
+    return;
+  }
+  if (path.startsWith("/products")) {
+    ProductsPage.preload();
+    if (path !== "/products") ProductModal.preload();
+    return;
+  }
+  if (path === "/export") return ExportPage.preload();
+  OverviewPage.preload();
+  if (path === "/profile") ProfileModal.preload();
+}
+preloadForUrl(window.location.pathname);
+
+// Signed in: five pages in the sidebar (Overview, Shop, Sales, Products, Export) and three routed
+// modals over them (a sale, a product, Profile & settings) using react-router's "background
+// location" pattern (lib/modal-paths.ts).
 export function AppRoutes() {
+  const location = useLocation();
+  const background = useModalBackground();
   return (
-    <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<HomePage />} />
-        <Route path="invoices" element={<InvoicesPage />} />
-        <Route path="invoices/new" element={<InvoiceNewPage direction="RECEIVABLE" />} />
-        <Route path="invoices/:id" element={<InvoiceDetailPage direction="RECEIVABLE" />} />
-        <Route path="invoices/:id/edit" element={<InvoiceEditPage direction="RECEIVABLE" />} />
-        <Route path="pay" element={<PayPage />} />
-        <Route path="pay/bills/new" element={<InvoiceNewPage direction="PAYABLE" />} />
-        <Route path="pay/bills/:id" element={<InvoiceDetailPage direction="PAYABLE" />} />
-        <Route path="pay/bills/:id/edit" element={<InvoiceEditPage direction="PAYABLE" />} />
-        <Route path="contacts" element={<ContactsPage />} />
-        <Route path="contacts/new" element={<ContactNewPage />} />
-        <Route path="contacts/:id" element={<ContactDetailPage />} />
-        <Route path="profile" element={<ProfilePage />} />
+    <>
+      <PageRoutes location={background ?? location} />
+      {background && (
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path="profile" element={<ProfileModal />} />
+            <Route path="products/:id" element={<ProductModal />} />
+            <Route path="sales/:id" element={<SaleModal />} />
+          </Routes>
+        </Suspense>
+      )}
+    </>
+  );
+}
+
+function PageRoutes({ location }: { location: Partial<Location> }) {
+  return (
+    <Routes location={location}>
+      <Route element={<AppShell prefetch={APP_CHUNKS} />}>
+        <Route index element={<OverviewPage />} />
+        <Route path="sell" element={<SellPage />} />
+        <Route path="sales" element={<SalesPage />} />
+        <Route path="products" element={<ProductsPage />} />
+        <Route path="export" element={<ExportPage />} />
       </Route>
-      <Route path="checkout/:token" element={<CheckoutPage />} />
+      {ComponentGallery && (
+        <Route
+          path="dev/components"
+          element={
+            <Suspense fallback={null}>
+              <ComponentGallery />
+            </Suspense>
+          }
+        />
+      )}
     </Routes>
   );
 }

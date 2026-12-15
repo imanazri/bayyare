@@ -98,14 +98,50 @@ describe("listFiatCurrencies", () => {
 
 describe("getUsdcReferencePrices", () => {
   const priced = (prices: Record<string, string>, lastUpdatedAt: number | null = NOW / 1000 - 20) =>
-    vi.fn(async () => ({ "usd-coin": { prices, lastUpdatedAt } }));
+    vi.fn(async () => ({ "usd-coin": { prices, change24h: {}, lastUpdatedAt } }));
 
   it("always includes usd, normalises codes, and returns decimal strings", async () => {
     const simplePrice = priced({ usd: "0.9995", eur: "0.923", myr: "4.18" });
     const res = await getUsdcReferencePrices(deps({ simplePrice }), ["EUR", " myr", "eur"]);
-    expect(simplePrice).toHaveBeenCalledWith(["usd-coin"], ["eur", "myr", "usd"]);
+    // Peer stablecoins ride along in the same request for the peg cross-check.
+    expect(simplePrice).toHaveBeenCalledWith(
+      ["usd-coin", "tether", "paypal-usd", "usds"],
+      ["eur", "myr", "usd"],
+    );
     expect(res.prices).toEqual({ eur: "0.923", myr: "4.18", usd: "0.9995" });
     expect(res).toMatchObject({ asset: "USDC", coinId: "usd-coin", ageSeconds: 20, stale: false });
+    expect(res.pegCheck).toMatchObject({ status: "unavailable", peersUsed: 0 });
+  });
+
+  it("cross-checks USDC against the median of fresh peer stablecoins, warning only", async () => {
+    const at = NOW / 1000 - 20;
+    const simplePrice = vi.fn(async () => ({
+      "usd-coin": { prices: { usd: "0.975", eur: "0.9" }, change24h: {}, lastUpdatedAt: at },
+      tether: { prices: { usd: "1.0001" }, change24h: {}, lastUpdatedAt: at },
+      "paypal-usd": { prices: { usd: "0.9999" }, change24h: {}, lastUpdatedAt: at },
+      usds: { prices: { usd: "1.0003" }, change24h: {}, lastUpdatedAt: at },
+    }));
+    const res = await getUsdcReferencePrices(deps({ simplePrice }), ["eur"]);
+    // The USDC price itself is never replaced by the peer median.
+    expect(res.prices.usd).toBe("0.975");
+    expect(res.pegCheck).toEqual({
+      status: "warn",
+      usdcUsd: "0.975",
+      medianUsd: "1.0001",
+      deviation: "0.025097",
+      peersUsed: 3,
+    });
+  });
+
+  it("a missing peer price never fails the USDC price", async () => {
+    const at = NOW / 1000 - 20;
+    const simplePrice = vi.fn(async () => ({
+      "usd-coin": { prices: { usd: "1", eur: "0.9" }, change24h: {}, lastUpdatedAt: at },
+      tether: { prices: {}, change24h: {}, lastUpdatedAt: at },
+    }));
+    const res = await getUsdcReferencePrices(deps({ simplePrice }), ["eur"]);
+    expect(res.prices).toEqual({ eur: "0.9", usd: "1" });
+    expect(res.pegCheck.status).toBe("unavailable");
   });
 
   it("rejects crypto and unsupported codes", async () => {

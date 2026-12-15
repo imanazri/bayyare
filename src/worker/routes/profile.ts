@@ -1,4 +1,4 @@
-// GET/PATCH /api/profile — the signed-in user's business profile (§12).
+// GET/PATCH /api/profile — the merchant's business name, base currency, country and store tax.
 import { updateProfileInput } from "@shared/schemas/profile";
 import { Hono } from "hono";
 import type { AppEnv } from "../env";

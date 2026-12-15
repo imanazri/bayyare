@@ -18,10 +18,48 @@ export async function resolveAppUser(db: NhostClient, privyUserId: string): Prom
   }
 }
 
+// Per-isolate memo of verified Privy DID → app user, so authenticated requests skip a Hasura round
+// trip. Keyed by the DID from a verified token, so it can never hand one user another's id.
+// The DID → id mapping never changes; the TTL only bounds how long a deleted row (manual cleanup)
+// or a wallet/email written by another isolate can go unnoticed here. Wallet/email are only used by
+// /api/me to decide whether to sync them, which then updates this memo.
+const USER_MEMO_MS = 5 * 60 * 1000;
+const MAX_USER_MEMO_ENTRIES = 1000;
+const userMemo = new Map<string, { user: AuthedUser; expiresAt: number }>();
+
+/** resolveAppUser, reusing a recent lookup in this isolate. */
+export async function resolveAuthedUser(
+  db: NhostClient,
+  privyUserId: string,
+  now: number = Date.now(),
+): Promise<AuthedUser> {
+  const memo = userMemo.get(privyUserId);
+  if (memo && memo.expiresAt > now) return memo.user;
+  const row = await resolveAppUser(db, privyUserId);
+  const user: AuthedUser = {
+    userId: row.id,
+    privyUserId: row.privyUserId,
+    walletAddress: row.walletAddress,
+    email: row.email,
+  };
+  remember(user, now);
+  return user;
+}
+
+function remember(user: AuthedUser, now: number = Date.now()) {
+  if (userMemo.size >= MAX_USER_MEMO_ENTRIES) userMemo.clear();
+  userMemo.set(user.privyUserId, { user, expiresAt: now + USER_MEMO_MS });
+}
+
+/** Test hook: forget every memoised user (tests reuse DIDs with fresh ids). */
+export function resetUserMemo() {
+  userMemo.clear();
+}
+
 /** Keeps the stored wallet/email copy in sync with Privy (the trusted source). Best effort. */
 export async function syncAppUserIdentity(
   db: NhostClient,
-  user: Pick<AuthedUser, "userId" | "walletAddress" | "email">,
+  user: AuthedUser,
   identity: { walletAddress: string | null; email: string | null },
 ): Promise<void> {
   // Never clear a stored wallet just because Privy is still provisioning one.
@@ -30,6 +68,7 @@ export async function syncAppUserIdentity(
   if (walletAddress === user.walletAddress && email === user.email) return;
   try {
     await updateAppUserIdentity(db, user.userId, { walletAddress, email });
+    remember({ ...user, walletAddress, email });
   } catch (err) {
     console.warn("app user identity sync failed:", (err as Error).message);
   }
